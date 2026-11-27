@@ -4,17 +4,20 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.1.0)
+## Qué hace hoy (0.1.1)
 
-- **132×132 exactos.** 2 px de marco + 8×8 celdas de 16 px; las piezas también son de 16×16. La
-  ventana no se redimensiona: el tablero siempre mide lo mismo.
-- **Ajedrez completo en local.** Dos jugadores en la misma máquina. Movimientos legales, capturas,
-  enroque corto y largo, captura al paso, coronación (por ahora automática a dama), jaque, jaque mate
-  y ahogado.
+- **Ventana de 164×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
+  menú lateral de dos celdas (32 px), del mismo color del marco. No se redimensiona.
+- **Pantalla inicial.** La posición inicial, la píldora de 80×16 (cuatro celdas más media a cada
+  lado) con «tinychess» en minúsculas y el menú lateral con «unirse a partida».
+- **Búsqueda.** Clic en el menú o Enter: la píldora y las piezas desaparecen y las 64 celdas alternan
+  claro/oscuro cada 500 ms. Esc vuelve al inicio (provisional; la red es el paso siguiente).
+- **Motor de ajedrez completo.** Movimientos legales, enroque corto y largo, captura al paso,
+  coronación (automática a dama), jaque, jaque mate y ahogado, listo para arbitrar la partida en red.
 - **Piezas editables.** Doce PNG de 16×16 en `assets/pieces/` (el set de Retro Chess, MIT) que se
   retocan con cualquier editor de píxeles y se vuelven a incrustar con `build.bat`.
-- **Se arrastra con Alt.** El borde de 2 px también sirve de agarre. No hay barra de título; el menú
-  vive en la bandeja y en el clic derecho.
+- **Se arrastra con Alt.** Los bordes de 2 px también sirven de agarre. No hay barra de título; el
+  menú vive en la bandeja y en el clic derecho.
 - **Se esconde de una.** Ctrl+Alt+C desde cualquier aplicación, o un clic en el icono de la bandeja.
 - **Siempre encima por defecto.** Se quita desde el menú; la elección queda en `tinychess.ini`.
 - **Una sola instancia.** Abrir el ejecutable otra vez trae al frente la que ya está.
@@ -22,14 +25,15 @@ ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incru
 
 ## Cómo se usa
 
-- Clic en una pieza: se marca y aparecen sus destinos legales (punto) o capturas (aro).
-- Clic en el destino: mueve. La coronación sale dama.
-- Clic derecho: menú (nueva partida, siempre encima, guardar posición, salir).
+- En la pantalla inicial: clic en «unirse a partida» (menú derecho) o Enter; las celdas empiezan a
+  alternar mientras busca.
+- Esc vuelve al inicio mientras busca.
+- Clic derecho o bandeja: «Volver al inicio», siempre encima, guardar posición y salir.
 - Alt+arrastrar: mover la ventana. Ctrl+Alt+C: mostrar u ocultar.
 - Alt+F4 esconde la ventana; para cerrar del todo, «Salir» en la bandeja.
 
-El estado de la partida (turno, jaque, mate o tablas) se lee en el tooltip del icono de la bandeja:
-el borde se pone rojo con el jaque mate y gris con el ahogado, y el rey en jaque se tiñe de rojo.
+El estado (inicio, búsqueda, turno, jaque, mate) se lee en el tooltip del icono de la bandeja. Cuando
+haya partida, el borde se pone rojo con el jaque mate y gris con el ahogado, y el rey en jaque se tiñe.
 
 ## Las piezas
 
@@ -58,8 +62,9 @@ Queda `tinychess.exe`: un solo binario estático, sin runtime que instalar.
 
 ## Lo que sigue
 
-- **Red local.** Un ejecutable hace de anfitrión y el otro se une por IP; las mismas reglas en los
-  dos lados y el anfitrión como árbitro.
+- **Red local automática.** UDP en la subred para encontrarse; la instancia libre más antigua arbitra
+  y juega blancas, la otra juega negras con el tablero girado. Un tercero libre espera a otro libre
+  (el cuarto) para jugar; observar una partida será una opción del menú, no automática.
 - Elección de pieza al coronar.
 - Tablas por repetición y regla de 50 movimientos.
 - Sonido de movimiento y captura.

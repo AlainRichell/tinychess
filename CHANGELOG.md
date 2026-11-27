@@ -1,5 +1,16 @@
 # Novedades
 
+## 0.1.1 - 2026-11-27
+
+- **Pantalla inicial.** La ventana pasa a 164×132: el tablero de 132 más un menú lateral de dos
+  celdas (32 px) del color del marco. En el centro del tablero, una píldora de 80×16 (cuatro celdas
+  más media a cada lado) con «tinychess»; en el menú, «unirse a partida» en vertical.
+- **Búsqueda.** Clic en el menú o Enter: la píldora y las piezas desaparecen y las celdas alternan
+  claro/oscuro cada 500 ms. Esc vuelve al inicio (provisional, hasta que exista la red).
+- **El arranque ya no es una partida local.** El motor de ajedrez queda listo para arbitrar la
+  partida en red, que es el siguiente paso.
+- **Bandeja.** «Nueva partida» pasa a «Volver al inicio».
+
 ## 0.1.0 - 2026-11-24
 
 - **El tablero, primero.** Ventana fija de 132×132: 2 px de marco y 8×8 celdas de 16 px, con piezas

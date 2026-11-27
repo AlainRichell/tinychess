@@ -40,13 +40,18 @@ constexpr int kCell = 16;
 constexpr int kSquares = 8;
 constexpr int kBoard = kCell * kSquares;
 constexpr int kBorder = 2;
-constexpr int kWindowSize = kBoard + kBorder * 2;
+constexpr int kBoardWindow = kBoard + kBorder * 2;
+constexpr int kMenuWidth = kCell * 2;
+constexpr int kWindowWidth = kBoardWindow + kMenuWidth;
+constexpr int kWindowHeight = kBoardWindow;
 constexpr int kMargin = 24;
 
 constexpr UINT kTrayId = 1;
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kCommandShow = WM_APP + 2;
 constexpr UINT kHotkeyToggle = 1;
+constexpr UINT kBlinkTimer = 2;
+constexpr UINT kBlinkMs = 500;
 
 constexpr int kMenuToggle = 100;
 constexpr int kMenuNew = 101;
@@ -67,8 +72,11 @@ constexpr uint32_t kColourCheck = 0xFFD64535;
 constexpr uint32_t kColourDot = 0xFF3C5A3C;
 constexpr uint32_t kColourMate = 0xFFB03A2E;
 constexpr uint32_t kColourDraw = 0xFF6E6E6E;
+constexpr uint32_t kColourPillFill = 0xFFF2EFE2;
+constexpr uint32_t kColourMenuText = 0xFFF2EFE2;
+constexpr uint32_t kColourMenuTextDim = 0xFF9C846C;
 
-uint32_t g_frame[kWindowSize * kWindowSize];
+uint32_t g_frame[kWindowWidth * kWindowHeight];
 
 uint32_t Blend(uint32_t dst, uint32_t src, int alpha) {
   const int weight = std::clamp(alpha, 0, 255);
@@ -80,13 +88,13 @@ uint32_t Blend(uint32_t dst, uint32_t src, int alpha) {
 }
 
 void Pixel(int x, int y, uint32_t colour) {
-  if (x < 0 || y < 0 || x >= kWindowSize || y >= kWindowSize) return;
-  g_frame[y * kWindowSize + x] = colour;
+  if (x < 0 || y < 0 || x >= kWindowWidth || y >= kWindowHeight) return;
+  g_frame[y * kWindowWidth + x] = colour;
 }
 
 void BlendPixel(int x, int y, uint32_t colour, int alpha) {
-  if (x < 0 || y < 0 || x >= kWindowSize || y >= kWindowSize) return;
-  g_frame[y * kWindowSize + x] = Blend(g_frame[y * kWindowSize + x], colour, alpha);
+  if (x < 0 || y < 0 || x >= kWindowWidth || y >= kWindowHeight) return;
+  g_frame[y * kWindowWidth + x] = Blend(g_frame[y * kWindowWidth + x], colour, alpha);
 }
 
 void Fill(int x, int y, int width, int height, uint32_t colour) {
@@ -468,6 +476,7 @@ Position InitialPosition() {
 // -------------------------------------------------------------------------------------------------
 
 enum class GameState { Playing, Checkmate, Stalemate };
+enum class Screen { Lobby, Searching, Game };
 
 Position g_position = InitialPosition();
 std::vector<Move> g_legal;
@@ -478,6 +487,8 @@ int g_lastTo = -1;
 int g_checkSquare = -1;
 bool g_inCheck = false;
 GameState g_state = GameState::Playing;
+Screen g_screen = Screen::Lobby;
+bool g_blink = false;
 
 bool g_pinned = true;
 bool g_hasSavedPosition = false;
@@ -656,53 +667,184 @@ void DrawPiece(int square, int piece) {
   }
 }
 
-void PaintBoard() {
-  const uint32_t border = g_state == GameState::Checkmate
-                              ? kColourMate
-                              : (g_state == GameState::Stalemate ? kColourDraw : kColourBorder);
-  Fill(0, 0, kWindowSize, kWindowSize, border);
+// -------------------------------------------------------------------------------------------------
+// Lobby text and shapes
+// -------------------------------------------------------------------------------------------------
 
+// 5x7 lowercase pixel font. Bit 4 is the leftmost pixel of each row.
+constexpr uint8_t kFont5x7[26][7] = {
+    {0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F},  // a
+    {0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x1E},  // b
+    {0x00, 0x00, 0x0E, 0x11, 0x10, 0x11, 0x0E},  // c
+    {0x01, 0x01, 0x0D, 0x13, 0x11, 0x11, 0x0F},  // d
+    {0x00, 0x00, 0x0E, 0x11, 0x1F, 0x10, 0x0E},  // e
+    {0x06, 0x09, 0x08, 0x1C, 0x08, 0x08, 0x08},  // f
+    {0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01, 0x0E},  // g
+    {0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x11},  // h
+    {0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E},  // i
+    {0x02, 0x00, 0x06, 0x02, 0x02, 0x12, 0x0C},  // j
+    {0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12},  // k
+    {0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E},  // l
+    {0x00, 0x00, 0x1A, 0x15, 0x15, 0x11, 0x11},  // m
+    {0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11},  // n
+    {0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E},  // o
+    {0x00, 0x00, 0x1E, 0x11, 0x1E, 0x10, 0x10},  // p
+    {0x00, 0x00, 0x0D, 0x13, 0x0F, 0x01, 0x01},  // q
+    {0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10},  // r
+    {0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E},  // s
+    {0x08, 0x08, 0x1C, 0x08, 0x08, 0x09, 0x06},  // t
+    {0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D},  // u
+    {0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04},  // v
+    {0x00, 0x00, 0x11, 0x11, 0x15, 0x15, 0x0A},  // w
+    {0x00, 0x00, 0x11, 0x0A, 0x04, 0x0A, 0x11},  // x
+    {0x00, 0x00, 0x11, 0x11, 0x0F, 0x01, 0x0E},  // y
+    {0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F},  // z
+};
+
+const uint8_t* Glyph5x7(char c) {
+  static const uint8_t blank[7] = {};
+  if (c >= 'a' && c <= 'z') return kFont5x7[c - 'a'];
+  return blank;
+}
+
+int Text5x7Width(const char* text) {
+  int characters = 0;
+  while (*text++) ++characters;
+  return characters ? characters * 6 - 1 : 0;
+}
+
+void DrawText5x7(const char* text, int x, int y, uint32_t colour, bool vertical) {
+  int index = 0;
+  for (const char* p = text; *p; ++p, ++index) {
+    const uint8_t* glyph = Glyph5x7(*p);
+    for (int row = 0; row < 7; ++row) {
+      for (int column = 0; column < 5; ++column) {
+        if (!(glyph[row] & (1u << (4 - column)))) continue;
+        if (vertical) {
+          Pixel(x + (6 - row), y + index * 6 + column, colour);
+        } else {
+          Pixel(x + index * 6 + column, y + row, colour);
+        }
+      }
+    }
+  }
+}
+
+bool InsideCapsule(int x, int y, int width, int height) {
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  const int radius = height / 2;
+  if (x >= radius && x < width - radius) return true;
+  const float centre = (float)(x < radius ? radius : width - radius);
+  const float dx = (float)x + 0.5f - centre;
+  const float dy = (float)y + 0.5f - (float)radius;
+  return dx * dx + dy * dy <= (float)(radius * radius);
+}
+
+void DrawCapsule(int x, int y, int width, int height, uint32_t border, uint32_t fill) {
+  for (int row = 0; row < height; ++row) {
+    for (int column = 0; column < width; ++column) {
+      if (InsideCapsule(column, row, width, height)) Pixel(x + column, y + row, border);
+    }
+  }
+  for (int row = 0; row < height - 4; ++row) {
+    for (int column = 0; column < width - 4; ++column) {
+      if (InsideCapsule(column, row, width - 4, height - 4)) {
+        Pixel(x + 2 + column, y + 2 + row, fill);
+      }
+    }
+  }
+}
+
+void DrawLobbyPill() {
+  // Four cells wide plus half a cell on each side; the height stays one cell.
+  constexpr int kPillWidth = kCell * 5;
+  constexpr int kPillHeight = kCell;
+  const int x = kBorder + (kBoard - kPillWidth) / 2;
+  const int y = kBorder + (kBoard - kPillHeight) / 2;
+  DrawCapsule(x, y, kPillWidth, kPillHeight, kColourBorder, kColourPillFill);
+
+  const char* text = "tinychess";
+  const int textWidth = Text5x7Width(text);
+  DrawText5x7(text, x + (kPillWidth - textWidth + 1) / 2, y + (kPillHeight - 7 + 1) / 2,
+              kColourBorder, false);
+}
+
+void DrawSideMenu() {
+  const char* text = "unirse a partida";
+  const int textHeight = Text5x7Width(text);
+  const int x = kBoardWindow + (kMenuWidth - 7) / 2;
+  const int y = (kWindowHeight - textHeight + 1) / 2;
+  const uint32_t colour = g_screen == Screen::Lobby ? kColourMenuText : kColourMenuTextDim;
+  DrawText5x7(text, x, y, colour, true);
+}
+
+void PaintBoard() {
+  Fill(0, 0, kWindowWidth, kWindowHeight, kColourBorder);
+  Fill(kBoardWindow, 0, kMenuWidth, kWindowHeight, kColourBorder);
+
+  const uint32_t frameColour =
+      g_screen == Screen::Game
+          ? (g_state == GameState::Checkmate
+                 ? kColourMate
+                 : (g_state == GameState::Stalemate ? kColourDraw : kColourBorder))
+          : kColourBorder;
+  Fill(0, 0, kBoardWindow, kBorder, frameColour);
+  Fill(0, kBoardWindow - kBorder, kBoardWindow, kBorder, frameColour);
+  Fill(0, 0, kBorder, kBoardWindow, frameColour);
+  Fill(kBoardWindow - kBorder, 0, kBorder, kBoardWindow, frameColour);
+
+  const bool invert = g_screen == Screen::Searching && g_blink;
   for (int row = 0; row < 8; ++row) {
     for (int column = 0; column < 8; ++column) {
+      const bool lightSquare = ((row + column) % 2 == 0) != invert;
       Fill(kBorder + column * kCell, kBorder + row * kCell, kCell, kCell,
-           (row + column) % 2 == 0 ? kColourLight : kColourDark);
+           lightSquare ? kColourLight : kColourDark);
     }
   }
 
-  if (g_lastFrom >= 0) DrawSquareTint(g_lastFrom, kColourLast, 55);
-  if (g_lastTo >= 0) DrawSquareTint(g_lastTo, kColourLast, 55);
-  if (g_inCheck && g_checkSquare >= 0) DrawSquareTint(g_checkSquare, kColourCheck, 80);
-  if (g_selected >= 0) DrawSquareTint(g_selected, kColourSelect, 65);
-
-  for (int square = 0; square < 64; ++square) {
-    const int piece = g_position.board[square];
-    if (piece) DrawPiece(square, piece);
+  if (g_screen == Screen::Game) {
+    if (g_lastFrom >= 0) DrawSquareTint(g_lastFrom, kColourLast, 55);
+    if (g_lastTo >= 0) DrawSquareTint(g_lastTo, kColourLast, 55);
+    if (g_inCheck && g_checkSquare >= 0) DrawSquareTint(g_checkSquare, kColourCheck, 80);
+    if (g_selected >= 0) DrawSquareTint(g_selected, kColourSelect, 65);
   }
 
-  if (g_selected >= 0) DrawSquareRing(g_selected, kColourSelect, 255);
-
-  bool drawn[64] = {};
-  for (const Move& move : g_selectedMoves) {
-    if (drawn[move.to]) continue;
-    drawn[move.to] = true;
-    const bool capture = g_position.board[move.to] != 0 || move.ep;
-    DrawTargetDot(move.to, kColourDot, capture ? 190 : 210, capture);
+  if (g_screen == Screen::Game || g_screen == Screen::Lobby) {
+    for (int square = 0; square < 64; ++square) {
+      const int piece = g_position.board[square];
+      if (piece) DrawPiece(square, piece);
+    }
   }
+
+  if (g_screen == Screen::Game) {
+    if (g_selected >= 0) DrawSquareRing(g_selected, kColourSelect, 255);
+
+    bool drawn[64] = {};
+    for (const Move& move : g_selectedMoves) {
+      if (drawn[move.to]) continue;
+      drawn[move.to] = true;
+      const bool capture = g_position.board[move.to] != 0 || move.ep;
+      DrawTargetDot(move.to, kColourDot, capture ? 190 : 210, capture);
+    }
+  }
+
+  if (g_screen == Screen::Lobby) DrawLobbyPill();
+  DrawSideMenu();
 }
 
 void Present(HWND window) {
   PaintBoard();
   BITMAPINFO info{};
   info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  info.bmiHeader.biWidth = kWindowSize;
-  info.bmiHeader.biHeight = -kWindowSize;
+  info.bmiHeader.biWidth = kWindowWidth;
+  info.bmiHeader.biHeight = -kWindowHeight;
   info.bmiHeader.biPlanes = 1;
   info.bmiHeader.biBitCount = 32;
   info.bmiHeader.biCompression = BI_RGB;
   HDC dc = GetDC(window);
   if (!dc) return;
-  StretchDIBits(dc, 0, 0, kWindowSize, kWindowSize, 0, 0, kWindowSize, kWindowSize, g_frame, &info,
-                DIB_RGB_COLORS, SRCCOPY);
+  StretchDIBits(dc, 0, 0, kWindowWidth, kWindowHeight, 0, 0, kWindowWidth, kWindowHeight, g_frame,
+                &info, DIB_RGB_COLORS, SRCCOPY);
   ReleaseDC(window, dc);
 }
 
@@ -711,6 +853,8 @@ void Present(HWND window) {
 // -------------------------------------------------------------------------------------------------
 
 std::wstring StatusLine() {
+  if (g_screen == Screen::Lobby) return L"Tiny Chess — unirse a partida";
+  if (g_screen == Screen::Searching) return L"Tiny Chess — buscando partida…";
   if (g_state == GameState::Checkmate) return L"Tiny Chess — jaque mate";
   if (g_state == GameState::Stalemate) return L"Tiny Chess — tablas por ahogado";
   std::wstring text = L"Tiny Chess — juegan ";
@@ -747,6 +891,28 @@ void ResetGame() {
   g_lastFrom = -1;
   g_lastTo = -1;
   RefreshPosition();
+}
+
+void StartSearch() {
+  if (g_screen != Screen::Lobby) return;
+  g_screen = Screen::Searching;
+  g_blink = false;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  g_lastFrom = -1;
+  g_lastTo = -1;
+  g_inCheck = false;
+  g_checkSquare = -1;
+  if (g_window) SetTimer(g_window, kBlinkTimer, kBlinkMs, nullptr);
+  UpdateTrayTip();
+  if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+}
+
+void GoToLobby() {
+  if (g_window) KillTimer(g_window, kBlinkTimer);
+  g_blink = false;
+  g_screen = Screen::Lobby;
+  ResetGame();
 }
 
 void PlayMove(const Move& move) {
@@ -911,7 +1077,7 @@ void ShowTrayMenu() {
   if (!menu) return;
   const bool visible = IsWindowVisible(g_window) != FALSE;
   AppendMenuW(menu, MF_STRING, kMenuToggle, visible ? L"Ocultar" : L"Mostrar");
-  AppendMenuW(menu, MF_STRING, kMenuNew, L"Nueva partida");
+  AppendMenuW(menu, MF_STRING, kMenuNew, L"Volver al inicio");
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(menu, MF_STRING | (g_pinned ? MF_CHECKED : 0), kMenuPin, L"Siempre encima");
   AppendMenuW(menu, MF_STRING, kMenuSave, L"Guardar posición");
@@ -952,8 +1118,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
       if ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) return HTCAPTION;
       RECT client{};
       GetClientRect(window, &client);
-      if (point.x < kBorder || point.y < kBorder || point.x >= client.right - kBorder ||
-          point.y >= client.bottom - kBorder) {
+      if (point.x < kBorder || point.y < kBorder || point.y >= client.bottom - kBorder) {
         return HTCAPTION;
       }
       return HTCLIENT;
@@ -961,8 +1126,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 
     case WM_SETCURSOR:
       if (LOWORD(lparam) == HTCLIENT) {
+        POINT point{};
+        GetCursorPos(&point);
+        ScreenToClient(window, &point);
+        const bool menu = g_screen == Screen::Lobby && point.x >= kBoardWindow - kBorder;
         const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
-        SetCursor(LoadCursorW(nullptr, alt ? IDC_SIZEALL : IDC_ARROW));
+        SetCursor(LoadCursorW(nullptr, alt ? IDC_SIZEALL : (menu ? IDC_HAND : IDC_ARROW)));
         return TRUE;
       }
       break;
@@ -970,7 +1139,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
     case WM_LBUTTONDOWN: {
       const int x = GET_X_LPARAM(lparam);
       const int y = GET_Y_LPARAM(lparam);
-      if (x >= kBorder && y >= kBorder && x < kBorder + kBoard && y < kBorder + kBoard) {
+      if (g_screen == Screen::Lobby && x >= kBoardWindow - kBorder) {
+        StartSearch();
+        return 0;
+      }
+      if (g_screen == Screen::Game && x >= kBorder && y >= kBorder && x < kBorder + kBoard &&
+          y < kBorder + kBoard) {
         BoardClick((y - kBorder) / kCell, (x - kBorder) / kCell);
       }
       return 0;
@@ -995,9 +1169,32 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
       if (wparam == kHotkeyToggle) ToggleChessWindow();
       return 0;
 
+    case WM_KEYDOWN:
+      if (wparam == VK_RETURN && g_screen == Screen::Lobby) {
+        StartSearch();
+        return 0;
+      }
+      if (wparam == VK_ESCAPE && g_screen == Screen::Searching) {
+        GoToLobby();
+        return 0;
+      }
+      break;
+
+    case WM_CHAR:
+      if (wparam == L'\r' || wparam == L'\n') return 0;
+      break;
+
+    case WM_TIMER:
+      if (wparam == kBlinkTimer && g_screen == Screen::Searching) {
+        g_blink = !g_blink;
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+      }
+      break;
+
     case WM_DPICHANGED: {
       const RECT* suggested = (const RECT*)lparam;
-      SetWindowPos(window, nullptr, suggested->left, suggested->top, kWindowSize, kWindowSize,
+      SetWindowPos(window, nullptr, suggested->left, suggested->top, kWindowWidth, kWindowHeight,
                    SWP_NOZORDER | SWP_NOACTIVATE);
       Present(window);
       return 0;
@@ -1009,7 +1206,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
           ToggleChessWindow();
           return 0;
         case kMenuNew:
-          ResetGame();
+          GoToLobby();
           return 0;
         case kMenuPin:
           g_pinned = !g_pinned;
@@ -1046,6 +1243,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
       return 0;
 
     case WM_DESTROY:
+      KillTimer(window, kBlinkTimer);
       SaveOptions();
       RemoveTrayIcon();
       UnregisterHotKey(window, kHotkeyToggle);
@@ -1100,21 +1298,21 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
   RECT work{};
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-  int x = work.right - kWindowSize - kMargin;
-  int y = work.bottom - kWindowSize - kMargin;
+  int x = work.right - kWindowWidth - kMargin;
+  int y = work.bottom - kWindowHeight - kMargin;
   if (g_hasSavedPosition) {
     x = g_savedX;
     y = g_savedY;
   }
-  RECT place{x, y, x + kWindowSize, y + kWindowSize};
+  RECT place{x, y, x + kWindowWidth, y + kWindowHeight};
   if (!MonitorFromRect(&place, MONITOR_DEFAULTTONULL)) {
-    x = work.right - kWindowSize - kMargin;
-    y = work.bottom - kWindowSize - kMargin;
+    x = work.right - kWindowWidth - kMargin;
+    y = work.bottom - kWindowHeight - kMargin;
   }
 
   const LONG exStyle = g_pinned ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW;
-  g_window = CreateWindowExW(exStyle, kWindowClass, kTitle, WS_POPUP, x, y, kWindowSize,
-                             kWindowSize, nullptr, nullptr, instance, nullptr);
+  g_window = CreateWindowExW(exStyle, kWindowClass, kTitle, WS_POPUP, x, y, kWindowWidth,
+                             kWindowHeight, nullptr, nullptr, instance, nullptr);
   if (!g_window) return 1;
 
   SetWindowPos(g_window, nullptr, 0, 0, 0, 0,
@@ -1127,6 +1325,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
   ShowWindow(g_window, SW_SHOW);
   ApplyPinned();
+  SetForegroundWindow(g_window);
+  SetFocus(g_window);
   Present(g_window);
   RegisterHotKey(g_window, kHotkeyToggle, MOD_CONTROL | MOD_ALT, 'C');
   AddTrayIcon();
