@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.3 - 2026-11-27
+
+- **Iconos del menú centrados.** El borde derecho del tablero (2 px) y el menú (32 px) comparten
+  color, así que el bloque se lee como 34 px; los iconos y la banda de búsqueda se centran ahora en
+  ese bloque visual, no en los 32 del menú. Quedan 1 px a la izquierda y parecen centrados. El menú
+  sigue siendo un panel de 32 px y el borde derecho sigue siendo del tablero.
+
 ## 0.1.2 - 2026-11-27
 
 - **Menú lateral de cuatro iconos.** De arriba a abajo: partida (espadas cruzadas), observar (ojo),

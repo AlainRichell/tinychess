@@ -44,6 +44,9 @@ constexpr int kBoardWindow = kBoard + kBorder * 2;
 constexpr int kMenuWidth = kCell * 2;
 constexpr int kWindowWidth = kBoardWindow + kMenuWidth;
 constexpr int kWindowHeight = kBoardWindow;
+// The board's 2 px right frame is the same colour as the menu, so the strip reads 34 px wide.
+constexpr int kMenuVisualX = kBoardWindow - kBorder;
+constexpr int kMenuVisualWidth = kMenuWidth + kBorder;
 constexpr int kMenuItems = 4;
 constexpr int kMenuBand = kWindowHeight / kMenuItems;
 constexpr int kMenuIcon = 16;
@@ -782,7 +785,7 @@ void DrawLobbyPill() {
               kColourBorder, false);
 }
 
-// The menu icons are 24x24 PNG art (cream line drawing on transparency), embedded as RCDATA.
+// The menu icons are 16x16 PNG art (cream pixel drawing on transparency), embedded as RCDATA.
 void DrawMenuArt(int index, int x, int y) {
   const uint32_t* art = g_menuArt[index];
   for (int row = 0; row < kMenuIcon; ++row) {
@@ -795,13 +798,13 @@ void DrawMenuArt(int index, int x, int y) {
 }
 
 void DrawSideMenu() {
-  const int x = kBoardWindow + (kMenuWidth - kMenuIcon) / 2;
+  const int x = kMenuVisualX + (kMenuVisualWidth - kMenuIcon) / 2;
   for (int index = 0; index < kMenuItems; ++index) {
     const bool active = g_screen == Screen::Searching &&
                         ((index == 0 && !g_watchSearch) || (index == 1 && g_watchSearch));
     if (active) {
-      Fill(kBoardWindow, index * kMenuBand, kMenuWidth, kMenuBand, kColourMenuActive);
-      Fill(kBoardWindow, index * kMenuBand, 2, kMenuBand, kColourMenuAccent);
+      Fill(kMenuVisualX, index * kMenuBand, kMenuVisualWidth, kMenuBand, kColourMenuActive);
+      Fill(kMenuVisualX, index * kMenuBand, kBorder, kMenuBand, kColourMenuAccent);
     }
     const int y = index * kMenuBand + (kMenuBand - kMenuIcon) / 2;
     DrawMenuArt(index, x, y);
