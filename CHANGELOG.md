@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.1.4 - 2026-11-27
+
+- **El menú, una pieza tallada.** El menú deja de ser una tira plana: un marco de cuatro capas
+  (oscuro, tan, crema), cuatro nichos de 26×26 con esquinas en arco para los iconos, remates en
+  diamante arriba y abajo, una columna de rombos entre nichos y un damasco de un solo tono en el
+  fondo. Los iconos quedan 16×16 dentro del nicho, con 5 px de aire, así pesan menos frente a las
+  piezas y dejan de leerse como botones sueltos.
+- **Activo y hover.** La opción activa enciende su nicho (relleno más claro y marco crema); pasar el
+  mouse por otra enciende solo el marco, para que la columna siga siendo la misma pieza.
+- **Una sola pieza con el tablero.** El marco del menú ocupa el bloque visual de 34 px (los 32 del
+  menú más el borde derecho del tablero), así que el borde ya no es una franja aparte.
+
 ## 0.1.3 - 2026-11-27
 
 - **Iconos del menú centrados.** El borde derecho del tablero (2 px) y el menú (32 px) comparten

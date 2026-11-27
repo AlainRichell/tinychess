@@ -48,8 +48,12 @@ constexpr int kWindowHeight = kBoardWindow;
 constexpr int kMenuVisualX = kBoardWindow - kBorder;
 constexpr int kMenuVisualWidth = kMenuWidth + kBorder;
 constexpr int kMenuItems = 4;
-constexpr int kMenuBand = kWindowHeight / kMenuItems;
 constexpr int kMenuIcon = 16;
+constexpr int kMenuNiche = 26;
+constexpr int kMenuNicheX = kMenuVisualX + 4;
+constexpr int kMenuNicheTop = 8;
+constexpr int kMenuNicheGap = 4;
+constexpr int kMenuNicheStride = kMenuNiche + kMenuNicheGap;
 constexpr int kMargin = 24;
 
 constexpr UINT kTrayId = 1;
@@ -81,6 +85,12 @@ constexpr uint32_t kColourDraw = 0xFF6E6E6E;
 constexpr uint32_t kColourPillFill = 0xFFF2EFE2;
 constexpr uint32_t kColourMenuActive = 0xFF5A4230;
 constexpr uint32_t kColourMenuAccent = 0xFFF2EFE2;
+constexpr uint32_t kColourMenuEdge = 0xFF1A1A14;
+constexpr uint32_t kColourMenuFrame = 0xFFB58863;
+constexpr uint32_t kColourMenuWell = 0xFF3A281B;
+constexpr uint32_t kColourMenuPattern = 0xFF3E2B1E;
+constexpr uint32_t kColourMenuInactive = 0xFFAEAA97;
+constexpr uint32_t kColourMenuHover = 0xFF4F3826;
 
 uint32_t g_frame[kWindowWidth * kWindowHeight];
 
@@ -497,6 +507,7 @@ Screen g_screen = Screen::Lobby;
 bool g_blink = false;
 bool g_watchSearch = false;
 int g_menuPressed = -1;
+int g_menuHover = -1;
 
 bool g_pinned = true;
 bool g_hasSavedPosition = false;
@@ -798,16 +809,82 @@ void DrawMenuArt(int index, int x, int y) {
 }
 
 void DrawSideMenu() {
-  const int x = kMenuVisualX + (kMenuVisualWidth - kMenuIcon) / 2;
+  Fill(kMenuVisualX, 0, kMenuVisualWidth, kWindowHeight, kColourBorder);
+
+  Fill(kMenuVisualX, 0, kMenuVisualWidth, 1, kColourMenuEdge);
+  Fill(kMenuVisualX, kWindowHeight - 1, kMenuVisualWidth, 1, kColourMenuEdge);
+  Fill(kMenuVisualX, 0, 1, kWindowHeight, kColourMenuEdge);
+  Fill(kMenuVisualX + kMenuVisualWidth - 1, 0, 1, kWindowHeight, kColourMenuEdge);
+
+  Fill(kMenuVisualX + 1, 1, 2, kWindowHeight - 2, kColourMenuFrame);
+  Fill(kMenuVisualX + kMenuVisualWidth - 3, 1, 2, kWindowHeight - 2, kColourMenuFrame);
+  Fill(kMenuVisualX + 1, 1, kMenuVisualWidth - 2, 2, kColourMenuFrame);
+  Fill(kMenuVisualX + 1, kWindowHeight - 3, kMenuVisualWidth - 2, 2, kColourMenuFrame);
+
+  Fill(kMenuVisualX + 3, 3, 1, kWindowHeight - 6, kColourMenuAccent);
+  Fill(kMenuVisualX + kMenuVisualWidth - 4, 3, 1, kWindowHeight - 6, kColourMenuAccent);
+  Fill(kMenuVisualX + 3, 3, kMenuVisualWidth - 6, 1, kColourMenuAccent);
+  Fill(kMenuVisualX + 3, kWindowHeight - 4, kMenuVisualWidth - 6, 1, kColourMenuAccent);
+
+  for (int y = 4; y < kWindowHeight - 4; ++y)
+    for (int x = kMenuVisualX + 4; x < kMenuVisualX + kMenuVisualWidth - 4; ++x) {
+      const int dx = (x - (kMenuVisualX + 4)) % 8;
+      const int dy = (y - 4) % 8;
+      if (std::abs(dx - 3) + std::abs(dy - 3) == 3) Pixel(x, y, kColourMenuPattern);
+    }
+
+  const int centre = kMenuVisualX + kMenuVisualWidth / 2;
+
+  const auto finial = [&](int top) {
+    Fill(centre - 2, top, 4, 1, kColourMenuEdge);
+    Fill(centre - 1, top, 2, 1, kColourMenuAccent);
+    Fill(centre - 4, top + 1, 8, 1, kColourMenuEdge);
+    Fill(centre - 3, top + 1, 6, 1, kColourMenuAccent);
+    Fill(centre - 6, top + 2, 12, 1, kColourMenuEdge);
+    Fill(centre - 5, top + 2, 10, 1, kColourMenuAccent);
+    Fill(centre - 2, top + 3, 4, 1, kColourMenuEdge);
+    Fill(centre - 1, top + 3, 2, 1, kColourMenuAccent);
+  };
+  finial(4);
+  finial(kWindowHeight - 8);
+
+  for (int index = 0; index < kMenuItems - 1; ++index) {
+    const int gapY = kMenuNicheTop + kMenuNiche + index * kMenuNicheStride;
+    Fill(centre - 1, gapY, 2, 1, kColourMenuAccent);
+    Fill(centre - 2, gapY + 1, 4, 1, kColourMenuAccent);
+    Fill(centre - 2, gapY + 2, 4, 1, kColourMenuAccent);
+    Fill(centre - 1, gapY + 3, 2, 1, kColourMenuAccent);
+  }
+
   for (int index = 0; index < kMenuItems; ++index) {
     const bool active = g_screen == Screen::Searching &&
                         ((index == 0 && !g_watchSearch) || (index == 1 && g_watchSearch));
-    if (active) {
-      Fill(kMenuVisualX, index * kMenuBand, kMenuVisualWidth, kMenuBand, kColourMenuActive);
-      Fill(kMenuVisualX, index * kMenuBand, kBorder, kMenuBand, kColourMenuAccent);
-    }
-    const int y = index * kMenuBand + (kMenuBand - kMenuIcon) / 2;
-    DrawMenuArt(index, x, y);
+    const bool hover = g_menuHover == index && !active;
+    const int x = kMenuNicheX;
+    const int y = kMenuNicheTop + index * kMenuNicheStride;
+    const uint32_t frameColour = active || hover ? kColourMenuAccent : kColourMenuInactive;
+    const uint32_t wellColour = active ? kColourMenuActive : (hover ? kColourMenuHover : kColourMenuWell);
+
+    Fill(x, y, kMenuNiche, 1, kColourMenuEdge);
+    Fill(x, y + kMenuNiche - 1, kMenuNiche, 1, kColourMenuEdge);
+    Fill(x, y, 1, kMenuNiche, kColourMenuEdge);
+    Fill(x + kMenuNiche - 1, y, 1, kMenuNiche, kColourMenuEdge);
+
+    Fill(x + 1, y + 1, kMenuNiche - 2, 1, frameColour);
+    Fill(x + 1, y + kMenuNiche - 2, kMenuNiche - 2, 1, frameColour);
+    Fill(x + 1, y + 1, 1, kMenuNiche - 2, frameColour);
+    Fill(x + kMenuNiche - 2, y + 1, 1, kMenuNiche - 2, frameColour);
+
+    Fill(x + 2, y + 2, kMenuNiche - 4, kMenuNiche - 4, wellColour);
+
+    Pixel(x + 1, y + 1, kColourBorder);
+    Pixel(x + 2, y + 1, kColourBorder);
+    Pixel(x + kMenuNiche - 2, y + 1, kColourBorder);
+    Pixel(x + kMenuNiche - 3, y + 1, kColourBorder);
+    Pixel(x + 2, y + 2, kColourBorder);
+    Pixel(x + kMenuNiche - 3, y + 2, kColourBorder);
+
+    DrawMenuArt(index, x + 5, y + 5);
   }
 }
 
@@ -1168,6 +1245,15 @@ void ActivateMenuItem(int index) {
   }
 }
 
+int MenuIndexAt(int x, int y) {
+  if (x < kMenuNicheX || x >= kMenuNicheX + kMenuNiche) return -1;
+  for (int index = 0; index < kMenuItems; ++index) {
+    const int top = kMenuNicheTop + index * kMenuNicheStride;
+    if (y >= top && y < top + kMenuNiche) return index;
+  }
+  return -1;
+}
+
 // -------------------------------------------------------------------------------------------------
 // Window procedure
 // -------------------------------------------------------------------------------------------------
@@ -1206,21 +1292,39 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         POINT point{};
         GetCursorPos(&point);
         ScreenToClient(window, &point);
-        const bool menu = point.x >= kBoardWindow;
+        const bool menu = MenuIndexAt(point.x, point.y) >= 0;
         const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
         SetCursor(LoadCursorW(nullptr, alt ? IDC_SIZEALL : (menu ? IDC_HAND : IDC_ARROW)));
         return TRUE;
       }
       break;
 
+    case WM_MOUSEMOVE: {
+      const int hover = MenuIndexAt(GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam));
+      if (hover != g_menuHover) {
+        g_menuHover = hover;
+        InvalidateRect(window, nullptr, FALSE);
+      }
+      TRACKMOUSEEVENT track{};
+      track.cbSize = sizeof(track);
+      track.dwFlags = TME_LEAVE;
+      track.hwndTrack = window;
+      TrackMouseEvent(&track);
+      break;
+    }
+
+    case WM_MOUSELEAVE:
+      if (g_menuHover != -1) {
+        g_menuHover = -1;
+        InvalidateRect(window, nullptr, FALSE);
+      }
+      return 0;
+
     case WM_LBUTTONDOWN: {
       const int x = GET_X_LPARAM(lparam);
       const int y = GET_Y_LPARAM(lparam);
-      g_menuPressed = -1;
-      if (x >= kBoardWindow && x < kWindowWidth && y >= 0 && y < kWindowHeight) {
-        g_menuPressed = y / kMenuBand;
-        return 0;
-      }
+      g_menuPressed = MenuIndexAt(x, y);
+      if (g_menuPressed >= 0) return 0;
       if (g_screen == Screen::Game && x >= kBorder && y >= kBorder && x < kBorder + kBoard &&
           y < kBorder + kBoard) {
         BoardClick((y - kBorder) / kCell, (x - kBorder) / kCell);
@@ -1233,10 +1337,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
       const int y = GET_Y_LPARAM(lparam);
       const int pressed = g_menuPressed;
       g_menuPressed = -1;
-      if (x >= kBoardWindow && x < kWindowWidth && y >= 0 && y < kWindowHeight &&
-          pressed == y / kMenuBand) {
-        ActivateMenuItem(pressed);
-      }
+      if (pressed >= 0 && MenuIndexAt(x, y) == pressed) ActivateMenuItem(pressed);
       return 0;
     }
 

@@ -4,15 +4,15 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.1.3)
+## Qué hace hoy (0.1.4)
 
 - **Ventana de 164×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
   menú lateral de dos celdas (32 px), del mismo color del marco. No se redimensiona.
 - **Pantalla inicial.** La posición inicial, la píldora de 80×16 (cuatro celdas más media a cada
-  lado) con «tinychess» en minúsculas y el menú lateral con cuatro iconos: partida (espadas),
-  observar (ojo), opciones (engranaje) y salir (encendido).
+  lado) con «tinychess» en minúsculas y el menú lateral como una columna tallada: marco gótico,
+  cuatro nichos con partida (espadas), observar (ojo), opciones (engranaje) y salir (encendido).
 - **Búsqueda.** Clic en la espada o Enter: la píldora y las piezas desaparecen y las 64 celdas
-  alternan claro/oscuro cada 500 ms; la opción activa queda resaltada. El ojo busca partidas para
+  alternan claro/oscuro cada 500 ms; el nicho activo se enciende. El ojo busca partidas para
   observar (la red lo conectará cuando exista). Esc vuelve al inicio (provisional; la red es el paso
   siguiente).
 - **Motor de ajedrez completo.** Movimientos legales, enroque corto y largo, captura al paso,
@@ -66,6 +66,11 @@ Los cuatro botones del menú lateral están en `assets/menu/` como PNG de 16×16
 que las piezas, se editan con cualquier editor de píxeles y `build.bat` las incrusta en el `.exe`. Las
 formas de espadas, engranaje y salida están basadas en Material Symbols (Apache 2.0); el ojo es
 propio. El aviso está en `NOTICE.md`.
+
+El menú en sí no es una tira: es una columna con marco de cuatro capas, cuatro nichos de 26×26 con
+esquinas en arco, remates en diamante y un damasco de un solo tono. Los iconos van centrados en el
+nicho con 5 px de aire; el activo enciende el nicho y el hover solo el marco. Si cambiás el tamaño de
+un icono, el nicho no cambia: el aire se reparte solo.
 
 ## Compilar
 
