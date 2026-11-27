@@ -44,6 +44,9 @@ constexpr int kBoardWindow = kBoard + kBorder * 2;
 constexpr int kMenuWidth = kCell * 2;
 constexpr int kWindowWidth = kBoardWindow + kMenuWidth;
 constexpr int kWindowHeight = kBoardWindow;
+constexpr int kMenuItems = 4;
+constexpr int kMenuBand = kWindowHeight / kMenuItems;
+constexpr int kMenuIcon = 16;
 constexpr int kMargin = 24;
 
 constexpr UINT kTrayId = 1;
@@ -73,8 +76,8 @@ constexpr uint32_t kColourDot = 0xFF3C5A3C;
 constexpr uint32_t kColourMate = 0xFFB03A2E;
 constexpr uint32_t kColourDraw = 0xFF6E6E6E;
 constexpr uint32_t kColourPillFill = 0xFFF2EFE2;
-constexpr uint32_t kColourMenuText = 0xFFF2EFE2;
-constexpr uint32_t kColourMenuTextDim = 0xFF9C846C;
+constexpr uint32_t kColourMenuActive = 0xFF5A4230;
+constexpr uint32_t kColourMenuAccent = 0xFFF2EFE2;
 
 uint32_t g_frame[kWindowWidth * kWindowHeight];
 
@@ -489,6 +492,8 @@ bool g_inCheck = false;
 GameState g_state = GameState::Playing;
 Screen g_screen = Screen::Lobby;
 bool g_blink = false;
+bool g_watchSearch = false;
+int g_menuPressed = -1;
 
 bool g_pinned = true;
 bool g_hasSavedPosition = false;
@@ -501,6 +506,7 @@ std::wstring g_settingsPath;
 
 IWICImagingFactory* g_wic = nullptr;
 uint32_t g_art[2][6][kCell * kCell] = {};
+uint32_t g_menuArt[kMenuItems][kMenuIcon * kMenuIcon] = {};
 
 NOTIFYICONDATAW g_tray{};
 HICON g_trayIcon = nullptr;
@@ -553,16 +559,16 @@ void SavePosition() {
 }
 
 // -------------------------------------------------------------------------------------------------
-// Piece art loading
+// Art loading
 // -------------------------------------------------------------------------------------------------
 
-bool LoadPiecePng(int resourceId, uint32_t* pixels) {
+bool LoadPng(int resourceId, int expectedSize, uint32_t* pixels) {
   HRSRC resource = FindResourceW(g_instance, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
   if (!resource) return false;
-  const DWORD size = SizeofResource(g_instance, resource);
+  const DWORD resourceSize = SizeofResource(g_instance, resource);
   HGLOBAL handle = LoadResource(g_instance, resource);
   void* data = handle ? LockResource(handle) : nullptr;
-  if (!data || !size) return false;
+  if (!data || !resourceSize) return false;
 
   IWICStream* stream = nullptr;
   IWICBitmapDecoder* decoder = nullptr;
@@ -571,18 +577,20 @@ bool LoadPiecePng(int resourceId, uint32_t* pixels) {
   bool loaded = false;
 
   if (SUCCEEDED(g_wic->CreateStream(&stream)) &&
-      SUCCEEDED(stream->InitializeFromMemory((BYTE*)data, size)) &&
+      SUCCEEDED(stream->InitializeFromMemory((BYTE*)data, resourceSize)) &&
       SUCCEEDED(g_wic->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad,
                                                &decoder)) &&
       SUCCEEDED(decoder->GetFrame(0, &frame))) {
     UINT width = 0;
     UINT height = 0;
-    if (SUCCEEDED(frame->GetSize(&width, &height)) && width == kCell && height == kCell &&
+    if (SUCCEEDED(frame->GetSize(&width, &height)) && width == (UINT)expectedSize &&
+        height == (UINT)expectedSize &&
         SUCCEEDED(g_wic->CreateFormatConverter(&converter)) &&
         SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppBGRA,
                                         WICBitmapDitherTypeNone, nullptr, 0.0,
                                         WICBitmapPaletteTypeCustom))) {
-      loaded = SUCCEEDED(converter->CopyPixels(nullptr, kCell * 4, kCell * kCell * 4,
+      loaded = SUCCEEDED(converter->CopyPixels(nullptr, expectedSize * 4,
+                                               expectedSize * expectedSize * 4,
                                                (BYTE*)pixels));
     }
   }
@@ -607,8 +615,13 @@ bool LoadArt() {
        IDR_PIECE_B_QUEEN, IDR_PIECE_B_KING}};
   for (int side = 0; side < 2; ++side) {
     for (int type = 0; type < 6; ++type) {
-      if (!LoadPiecePng(ids[side][type], g_art[side][type])) return false;
+      if (!LoadPng(ids[side][type], kCell, g_art[side][type])) return false;
     }
+  }
+  static const int menuIds[kMenuItems] = {IDR_MENU_SWORDS, IDR_MENU_EYE, IDR_MENU_SETTINGS,
+                                          IDR_MENU_POWER};
+  for (int index = 0; index < kMenuItems; ++index) {
+    if (!LoadPng(menuIds[index], kMenuIcon, g_menuArt[index])) return false;
   }
   return true;
 }
@@ -769,13 +782,30 @@ void DrawLobbyPill() {
               kColourBorder, false);
 }
 
+// The menu icons are 24x24 PNG art (cream line drawing on transparency), embedded as RCDATA.
+void DrawMenuArt(int index, int x, int y) {
+  const uint32_t* art = g_menuArt[index];
+  for (int row = 0; row < kMenuIcon; ++row) {
+    for (int column = 0; column < kMenuIcon; ++column) {
+      const uint32_t colour = art[row * kMenuIcon + column];
+      const int alpha = (int)(colour >> 24);
+      if (alpha) BlendPixel(x + column, y + row, colour, alpha);
+    }
+  }
+}
+
 void DrawSideMenu() {
-  const char* text = "unirse a partida";
-  const int textHeight = Text5x7Width(text);
-  const int x = kBoardWindow + (kMenuWidth - 7) / 2;
-  const int y = (kWindowHeight - textHeight + 1) / 2;
-  const uint32_t colour = g_screen == Screen::Lobby ? kColourMenuText : kColourMenuTextDim;
-  DrawText5x7(text, x, y, colour, true);
+  const int x = kBoardWindow + (kMenuWidth - kMenuIcon) / 2;
+  for (int index = 0; index < kMenuItems; ++index) {
+    const bool active = g_screen == Screen::Searching &&
+                        ((index == 0 && !g_watchSearch) || (index == 1 && g_watchSearch));
+    if (active) {
+      Fill(kBoardWindow, index * kMenuBand, kMenuWidth, kMenuBand, kColourMenuActive);
+      Fill(kBoardWindow, index * kMenuBand, 2, kMenuBand, kColourMenuAccent);
+    }
+    const int y = index * kMenuBand + (kMenuBand - kMenuIcon) / 2;
+    DrawMenuArt(index, x, y);
+  }
 }
 
 void PaintBoard() {
@@ -853,8 +883,11 @@ void Present(HWND window) {
 // -------------------------------------------------------------------------------------------------
 
 std::wstring StatusLine() {
-  if (g_screen == Screen::Lobby) return L"Tiny Chess — unirse a partida";
-  if (g_screen == Screen::Searching) return L"Tiny Chess — buscando partida…";
+  if (g_screen == Screen::Lobby) return L"Tiny Chess — partida, observar u opciones";
+  if (g_screen == Screen::Searching) {
+    return g_watchSearch ? L"Tiny Chess — buscando partidas para observar…"
+                         : L"Tiny Chess — buscando partida…";
+  }
   if (g_state == GameState::Checkmate) return L"Tiny Chess — jaque mate";
   if (g_state == GameState::Stalemate) return L"Tiny Chess — tablas por ahogado";
   std::wstring text = L"Tiny Chess — juegan ";
@@ -893,8 +926,16 @@ void ResetGame() {
   RefreshPosition();
 }
 
-void StartSearch() {
-  if (g_screen != Screen::Lobby) return;
+void StartSearch(bool watch) {
+  if (g_screen == Screen::Game) return;
+  if (g_screen == Screen::Searching) {
+    if (g_watchSearch == watch) return;
+    g_watchSearch = watch;
+    UpdateTrayTip();
+    if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+    return;
+  }
+  g_watchSearch = watch;
   g_screen = Screen::Searching;
   g_blink = false;
   g_selected = -1;
@@ -911,6 +952,7 @@ void StartSearch() {
 void GoToLobby() {
   if (g_window) KillTimer(g_window, kBlinkTimer);
   g_blink = false;
+  g_watchSearch = false;
   g_screen = Screen::Lobby;
   ResetGame();
 }
@@ -1091,6 +1133,38 @@ void ShowTrayMenu() {
   DestroyMenu(menu);
 }
 
+void ShowOptionsMenu() {
+  HMENU menu = CreatePopupMenu();
+  if (!menu) return;
+  AppendMenuW(menu, MF_STRING | (g_pinned ? MF_CHECKED : 0), kMenuPin, L"Siempre encima");
+  AppendMenuW(menu, MF_STRING, kMenuSave, L"Guardar posición");
+
+  POINT point{};
+  GetCursorPos(&point);
+  SetForegroundWindow(g_window);
+  TrackPopupMenu(menu, TPM_LEFTBUTTON, point.x, point.y, 0, g_window, nullptr);
+  DestroyMenu(menu);
+}
+
+void ActivateMenuItem(int index) {
+  switch (index) {
+    case 0:
+      StartSearch(false);
+      break;
+    case 1:
+      StartSearch(true);
+      break;
+    case 2:
+      ShowOptionsMenu();
+      break;
+    case 3:
+      if (g_window) DestroyWindow(g_window);
+      break;
+    default:
+      break;
+  }
+}
+
 // -------------------------------------------------------------------------------------------------
 // Window procedure
 // -------------------------------------------------------------------------------------------------
@@ -1129,7 +1203,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         POINT point{};
         GetCursorPos(&point);
         ScreenToClient(window, &point);
-        const bool menu = g_screen == Screen::Lobby && point.x >= kBoardWindow - kBorder;
+        const bool menu = point.x >= kBoardWindow;
         const bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
         SetCursor(LoadCursorW(nullptr, alt ? IDC_SIZEALL : (menu ? IDC_HAND : IDC_ARROW)));
         return TRUE;
@@ -1139,13 +1213,26 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
     case WM_LBUTTONDOWN: {
       const int x = GET_X_LPARAM(lparam);
       const int y = GET_Y_LPARAM(lparam);
-      if (g_screen == Screen::Lobby && x >= kBoardWindow - kBorder) {
-        StartSearch();
+      g_menuPressed = -1;
+      if (x >= kBoardWindow && x < kWindowWidth && y >= 0 && y < kWindowHeight) {
+        g_menuPressed = y / kMenuBand;
         return 0;
       }
       if (g_screen == Screen::Game && x >= kBorder && y >= kBorder && x < kBorder + kBoard &&
           y < kBorder + kBoard) {
         BoardClick((y - kBorder) / kCell, (x - kBorder) / kCell);
+      }
+      return 0;
+    }
+
+    case WM_LBUTTONUP: {
+      const int x = GET_X_LPARAM(lparam);
+      const int y = GET_Y_LPARAM(lparam);
+      const int pressed = g_menuPressed;
+      g_menuPressed = -1;
+      if (x >= kBoardWindow && x < kWindowWidth && y >= 0 && y < kWindowHeight &&
+          pressed == y / kMenuBand) {
+        ActivateMenuItem(pressed);
       }
       return 0;
     }
@@ -1171,7 +1258,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 
     case WM_KEYDOWN:
       if (wparam == VK_RETURN && g_screen == Screen::Lobby) {
-        StartSearch();
+        StartSearch(false);
         return 0;
       }
       if (wparam == VK_ESCAPE && g_screen == Screen::Searching) {
@@ -1281,8 +1368,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
   if (!LoadArt()) {
     MessageBoxW(nullptr,
-                L"No pude leer las piezas incrustadas. Revisá que los 12 PNG de assets\\pieces "
-                L"midan 16×16 y tengan fondo transparente.",
+                L"No pude leer el arte incrustado. Revisá que los 12 PNG de assets\\pieces "
+                L"midan 16×16 y los 4 de assets\\menu midan 24×24, todos con fondo transparente.",
                 CHESS_PRODUCT_WIDE, MB_ICONERROR);
     return 1;
   }

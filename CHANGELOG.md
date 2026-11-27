@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.1.2 - 2026-11-27
+
+- **Menú lateral de cuatro iconos.** De arriba a abajo: partida (espadas cruzadas), observar (ojo),
+  opciones (engranaje) y salir (encendido), en reemplazo del texto «unirse a partida». Son PNG de
+  16×16 en `assets/menu/`, editables y reempaquetados por `build.bat`; el ojo es propio y las formas
+  de espadas, engranaje y salida están basadas en Material Symbols (Apache 2.0). La opción activa se
+  resalta con una banda más clara y una barra al costado.
+- **Partida y observar.** La espada inicia la búsqueda de partida; el ojo entra en la misma búsqueda
+  en modo observar, con la opción activa resaltada. Enter sigue iniciando la búsqueda de partida.
+- **Opciones y salida.** El engranaje abre el menú de opciones (siempre encima, guardar posición); el
+  icono de encendido cierra la aplicación.
+
 ## 0.1.1 - 2026-11-27
 
 - **Pantalla inicial.** La ventana pasa a 164×132: el tablero de 132 más un menú lateral de dos

@@ -4,14 +4,17 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.1.1)
+## Qué hace hoy (0.1.2)
 
 - **Ventana de 164×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
   menú lateral de dos celdas (32 px), del mismo color del marco. No se redimensiona.
 - **Pantalla inicial.** La posición inicial, la píldora de 80×16 (cuatro celdas más media a cada
-  lado) con «tinychess» en minúsculas y el menú lateral con «unirse a partida».
-- **Búsqueda.** Clic en el menú o Enter: la píldora y las piezas desaparecen y las 64 celdas alternan
-  claro/oscuro cada 500 ms. Esc vuelve al inicio (provisional; la red es el paso siguiente).
+  lado) con «tinychess» en minúsculas y el menú lateral con cuatro iconos: partida (espadas),
+  observar (ojo), opciones (engranaje) y salir (encendido).
+- **Búsqueda.** Clic en la espada o Enter: la píldora y las piezas desaparecen y las 64 celdas
+  alternan claro/oscuro cada 500 ms; la opción activa queda resaltada. El ojo busca partidas para
+  observar (la red lo conectará cuando exista). Esc vuelve al inicio (provisional; la red es el paso
+  siguiente).
 - **Motor de ajedrez completo.** Movimientos legales, enroque corto y largo, captura al paso,
   coronación (automática a dama), jaque, jaque mate y ahogado, listo para arbitrar la partida en red.
 - **Piezas editables.** Doce PNG de 16×16 en `assets/pieces/` (el set de Retro Chess, MIT) que se
@@ -25,12 +28,14 @@ ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incru
 
 ## Cómo se usa
 
-- En la pantalla inicial: clic en «unirse a partida» (menú derecho) o Enter; las celdas empiezan a
-  alternar mientras busca.
+- En la pantalla inicial: clic en la espada (menú derecho) o Enter; las celdas empiezan a alternar
+  mientras busca una partida. El ojo busca partidas para observar; el engranaje abre las opciones
+  (siempre encima, guardar posición); el símbolo de encendido cierra la aplicación.
 - Esc vuelve al inicio mientras busca.
 - Clic derecho o bandeja: «Volver al inicio», siempre encima, guardar posición y salir.
 - Alt+arrastrar: mover la ventana. Ctrl+Alt+C: mostrar u ocultar.
-- Alt+F4 esconde la ventana; para cerrar del todo, «Salir» en la bandeja.
+- Alt+F4 esconde la ventana; para cerrar del todo, «Salir» en la bandeja o el símbolo de encendido
+  del menú.
 
 El estado (inicio, búsqueda, turno, jaque, mate) se lee en el tooltip del icono de la bandeja. Cuando
 haya partida, el borde se pone rojo con el jaque mate y gris con el ahogado, y el rey en jaque se tiñe.
@@ -54,6 +59,14 @@ la versión actual. Base común, contorno de 1 px, luz arriba a la izquierda y s
 derecha. El aviso completo de la licencia está en `NOTICE.md`; si lo redistribuís con las piezas
 cambiadas, mantené el aviso mientras siga siendo el mismo dibujo de base.
 
+## Los iconos del menú
+
+Los cuatro botones del menú lateral están en `assets/menu/` como PNG de 16×16 con fondo transparente:
+`swords.png` (partida), `eye.png` (observar), `settings.png` (opciones) y `power.png` (salir). Igual
+que las piezas, se editan con cualquier editor de píxeles y `build.bat` las incrusta en el `.exe`. Las
+formas de espadas, engranaje y salida están basadas en Material Symbols (Apache 2.0); el ojo es
+propio. El aviso está en `NOTICE.md`.
+
 ## Compilar
 
     cmd.exe /d /s /c "cd /d C:\Alain\Personal\tinychess && build.bat"
@@ -64,7 +77,8 @@ Queda `tinychess.exe`: un solo binario estático, sin runtime que instalar.
 
 - **Red local automática.** UDP en la subred para encontrarse; la instancia libre más antigua arbitra
   y juega blancas, la otra juega negras con el tablero girado. Un tercero libre espera a otro libre
-  (el cuarto) para jugar; observar una partida será una opción del menú, no automática.
+  (el cuarto) para jugar; observar ya tiene su icono (el ojo), no entra solo: la red lo conectará a
+  las partidas en curso.
 - Elección de pieza al coronar.
 - Tablas por repetición y regla de 50 movimientos.
 - Sonido de movimiento y captura.
