@@ -1,0 +1,15 @@
+#include "tinychessresources.h"
+
+IDR_PIECE_W_PAWN RCDATA "assets/pieces/w_pawn.png"
+IDR_PIECE_W_ROOK RCDATA "assets/pieces/w_rook.png"
+IDR_PIECE_W_KNIGHT RCDATA "assets/pieces/w_knight.png"
+IDR_PIECE_W_BISHOP RCDATA "assets/pieces/w_bishop.png"
+IDR_PIECE_W_QUEEN RCDATA "assets/pieces/w_queen.png"
+IDR_PIECE_W_KING RCDATA "assets/pieces/w_king.png"
+
+IDR_PIECE_B_PAWN RCDATA "assets/pieces/b_pawn.png"
+IDR_PIECE_B_ROOK RCDATA "assets/pieces/b_rook.png"
+IDR_PIECE_B_KNIGHT RCDATA "assets/pieces/b_knight.png"
+IDR_PIECE_B_BISHOP RCDATA "assets/pieces/b_bishop.png"
+IDR_PIECE_B_QUEEN RCDATA "assets/pieces/b_queen.png"
+IDR_PIECE_B_KING RCDATA "assets/pieces/b_king.png"

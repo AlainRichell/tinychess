@@ -1,0 +1,12 @@
+# Compilado
+obj/
+tinychess.exe
+*.res
+*.log
+
+# Ajustes de esta máquina: chincheta y posición de la ventana
+tinychess.ini
+
+# Estado local del IDE
+.idea/
+.vs/
