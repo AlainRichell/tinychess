@@ -1,5 +1,62 @@
 # Novedades
 
+## 0.1.17 - 2026-11-27
+
+- **Menú plano.** Quedan solo los cuatro botones: se van los puntos blancos, la cruz, los remates, la
+  columna de rombos y los marcos extra del cajón.
+
+## 0.1.16 - 2026-11-27
+
+- **Sin hueco a la derecha.** El cajón de botones llega hasta el marco exterior y los botones quedan
+  centrados; se van los espacios claritos que quedaban entre los botones y el borde.
+
+## 0.1.15 - 2026-11-27
+
+- **Vuelta atrás y solo el borde derecho.** Se restaura el marco tan y los nichos de 0.1.13; el nicho
+  ya no deja la línea oscura a la derecha y el hueco entre el cajón y el marco exterior pasa a crema,
+  sin la línea tan ni la oscura.
+
+## 0.1.14 - 2026-11-27
+
+- **Se van las rayas del borde derecho.** El cajón de botones lleva su bisel clarito hasta el marco
+  exterior: no queda ni la franja tan ni el hueco oscuro entre medio. Lo mismo en el borde inferior.
+
+## 0.1.13 - 2026-11-27
+
+- **Menú de vuelta y mejorado.** Vuelven los cuatro nichos, los remates y la columna de rombos; se
+  van el damasco y los bordes negros de cada nicho, que eran el ruido. Queda el bisel del cuadro y
+  la alineación 1 px a la izquierda.
+
+## 0.1.12 - 2026-11-27
+
+- **Menú limpio.** Se van el damasco, los remates, la columna de rombos y los marcos de cada botón.
+  Queda una sola caja biselada (arriba/izquierda marrón oscuro, abajo/derecha clarito), cuatro
+  iconos, separadores finos y la banda activa/hover. Se mantienen el marco del tablero y el
+  separador tan del borde.
+
+## 0.1.11 - 2026-11-27
+
+- **Cuadro de botones.** El cuadro que agrupa los cuatro botones se mueve 1 px a la izquierda; su
+  borde interno pasa a bisel: arriba/izquierda en marrón oscuro, abajo/derecha en el tono claro.
+  Los botones conservan su marco claro.
+
+## 0.1.10 - 2026-11-27
+
+- **El separador no corta el marco.** El borde tan entre el tablero y el menú empieza y termina dentro
+  del marco exterior; el borde de 2 px del tablero sigue completo arriba y abajo.
+
+## 0.1.9 - 2026-11-27
+
+- **Separador del menú.** Los 2 px entre el tablero y el menú pasan del marrón oscuro al color de
+  las celdas oscuras (`#B58863`), y el marco izquierdo del menú usa el mismo tono; el borde deja de
+  leerse como una línea aparte y se funde con el tablero.
+
+## 0.1.8 - 2026-11-27
+
+- **Marco continuo.** El menú pierde el borde negro; el marco de 2 px del tablero sigue por el
+  exterior y rodea el menú, que queda dentro del mismo marco. El interior conserva el marco
+  madera/crema, los remates de tres filas y los cuatro nichos.
+
 ## 0.1.7 - 2026-11-27
 
 - **Texto de la placa, junto.** La palabra «tinychess» se mueve 1 px a la izquierda como bloque; la

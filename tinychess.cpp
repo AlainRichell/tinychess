@@ -822,52 +822,7 @@ void DrawMenuArt(int index, int x, int y) {
 }
 
 void DrawSideMenu() {
-  Fill(kMenuVisualX, 0, kMenuVisualWidth, kWindowHeight, kColourBorder);
-
-  Fill(kMenuVisualX, 0, kMenuVisualWidth, 1, kColourMenuEdge);
-  Fill(kMenuVisualX, kWindowHeight - 1, kMenuVisualWidth, 1, kColourMenuEdge);
-  Fill(kMenuVisualX, 0, 1, kWindowHeight, kColourMenuEdge);
-  Fill(kMenuVisualX + kMenuVisualWidth - 1, 0, 1, kWindowHeight, kColourMenuEdge);
-
-  Fill(kMenuVisualX + 1, 1, 2, kWindowHeight - 2, kColourMenuFrame);
-  Fill(kMenuVisualX + kMenuVisualWidth - 3, 1, 2, kWindowHeight - 2, kColourMenuFrame);
-  Fill(kMenuVisualX + 1, 1, kMenuVisualWidth - 2, 2, kColourMenuFrame);
-  Fill(kMenuVisualX + 1, kWindowHeight - 3, kMenuVisualWidth - 2, 2, kColourMenuFrame);
-
-  Fill(kMenuVisualX + 3, 3, 1, kWindowHeight - 6, kColourMenuAccent);
-  Fill(kMenuVisualX + kMenuVisualWidth - 4, 3, 1, kWindowHeight - 6, kColourMenuAccent);
-  Fill(kMenuVisualX + 3, 3, kMenuVisualWidth - 6, 1, kColourMenuAccent);
-  Fill(kMenuVisualX + 3, kWindowHeight - 4, kMenuVisualWidth - 6, 1, kColourMenuAccent);
-
-  for (int y = 4; y < kWindowHeight - 4; ++y)
-    for (int x = kMenuVisualX + 4; x < kMenuVisualX + kMenuVisualWidth - 4; ++x) {
-      const int dx = (x - (kMenuVisualX + 4)) % 8;
-      const int dy = (y - 4) % 8;
-      if (std::abs(dx - 3) + std::abs(dy - 3) == 3) Pixel(x, y, kColourMenuPattern);
-    }
-
-  const int centre = kMenuVisualX + kMenuVisualWidth / 2;
-
-  const auto finial = [&](int top) {
-    Fill(centre - 2, top, 4, 1, kColourMenuEdge);
-    Fill(centre - 1, top, 2, 1, kColourMenuAccent);
-    Fill(centre - 4, top + 1, 8, 1, kColourMenuEdge);
-    Fill(centre - 3, top + 1, 6, 1, kColourMenuAccent);
-    Fill(centre - 6, top + 2, 12, 1, kColourMenuEdge);
-    Fill(centre - 5, top + 2, 10, 1, kColourMenuAccent);
-    Fill(centre - 2, top + 3, 4, 1, kColourMenuEdge);
-    Fill(centre - 1, top + 3, 2, 1, kColourMenuAccent);
-  };
-  finial(4);
-  finial(kWindowHeight - 8);
-
-  for (int index = 0; index < kMenuItems - 1; ++index) {
-    const int gapY = kMenuNicheTop + kMenuNiche + index * kMenuNicheStride;
-    Fill(centre - 1, gapY, 2, 1, kColourMenuAccent);
-    Fill(centre - 2, gapY + 1, 4, 1, kColourMenuAccent);
-    Fill(centre - 2, gapY + 2, 4, 1, kColourMenuAccent);
-    Fill(centre - 1, gapY + 3, 2, 1, kColourMenuAccent);
-  }
+  Fill(kMenuVisualX + kBorder, 0, kMenuVisualWidth - kBorder, kWindowHeight, kColourBorder);
 
   for (int index = 0; index < kMenuItems; ++index) {
     const bool active = g_screen == Screen::Searching &&
@@ -878,24 +833,12 @@ void DrawSideMenu() {
     const uint32_t frameColour = active || hover ? kColourMenuAccent : kColourMenuInactive;
     const uint32_t wellColour = active ? kColourMenuActive : (hover ? kColourMenuHover : kColourMenuWell);
 
-    Fill(x, y, kMenuNiche, 1, kColourMenuEdge);
-    Fill(x, y + kMenuNiche - 1, kMenuNiche, 1, kColourMenuEdge);
-    Fill(x, y, 1, kMenuNiche, kColourMenuEdge);
-    Fill(x + kMenuNiche - 1, y, 1, kMenuNiche, kColourMenuEdge);
+    Fill(x, y, kMenuNiche, 1, frameColour);
+    Fill(x, y + kMenuNiche - 1, kMenuNiche, 1, frameColour);
+    Fill(x, y, 1, kMenuNiche, frameColour);
+    Fill(x + kMenuNiche - 1, y, 1, kMenuNiche, frameColour);
 
-    Fill(x + 1, y + 1, kMenuNiche - 2, 1, frameColour);
-    Fill(x + 1, y + kMenuNiche - 2, kMenuNiche - 2, 1, frameColour);
-    Fill(x + 1, y + 1, 1, kMenuNiche - 2, frameColour);
-    Fill(x + kMenuNiche - 2, y + 1, 1, kMenuNiche - 2, frameColour);
-
-    Fill(x + 2, y + 2, kMenuNiche - 4, kMenuNiche - 4, wellColour);
-
-    Pixel(x + 1, y + 1, kColourBorder);
-    Pixel(x + 2, y + 1, kColourBorder);
-    Pixel(x + kMenuNiche - 2, y + 1, kColourBorder);
-    Pixel(x + kMenuNiche - 3, y + 1, kColourBorder);
-    Pixel(x + 2, y + 2, kColourBorder);
-    Pixel(x + kMenuNiche - 3, y + 2, kColourBorder);
+    Fill(x + 1, y + 1, kMenuNiche - 2, kMenuNiche - 2, wellColour);
 
     DrawMenuArt(index, x + 5, y + 5);
   }
@@ -914,7 +857,7 @@ void PaintBoard() {
   Fill(0, 0, kBoardWindow, kBorder, frameColour);
   Fill(0, kBoardWindow - kBorder, kBoardWindow, kBorder, frameColour);
   Fill(0, 0, kBorder, kBoardWindow, frameColour);
-  Fill(kBoardWindow - kBorder, 0, kBorder, kBoardWindow, frameColour);
+  Fill(kBoardWindow - kBorder, kBorder, kBorder, kBoard, kColourDark);
 
   const bool invert = g_screen == Screen::Searching && g_blink;
   for (int row = 0; row < 8; ++row) {
