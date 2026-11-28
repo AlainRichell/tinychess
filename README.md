@@ -4,10 +4,10 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.1.28)
+## Qué hace hoy (0.1.30)
 
-- **Ventana de 166×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
-  menú lateral de 34 px, del mismo color del marco. No se redimensiona.
+- **Ventana de 172×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
+  menú lateral de 40 px, del mismo color del marco. No se redimensiona.
 - **Pantalla inicial.** La posición inicial, la placa de 80×20 con marco de madera de dos tonos, cara
   de pergamino y un rombo a cada lado del texto «tinychess», y el menú lateral como una columna
   tallada: marco gótico, cuatro nichos con partida (espadas), observar (ojo), opciones (engranaje) y

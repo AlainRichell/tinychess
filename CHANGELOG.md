@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.1.30 - 2026-11-27
+
+- **Otro pixel a la derecha.** La caja marrón se mueve 1 px más a la derecha y el menú lateral crece
+  otro 1 px (ventana 172×132).
+
+## 0.1.29 - 2026-11-27
+
+- **Ajuste fino del menú.** La caja marrón se mueve 1 px a la derecha y crece 1 px por lado; el menú
+  lateral crece 5 px hacia la derecha (ventana 171×132) y el borde exterior queda al final.
+
 ## 0.1.28 - 2026-11-27
 
 - **Más aire y menú más ancho.** Los iconos ganan 1 px de aire por lado (botón de 24). La caja marrón
