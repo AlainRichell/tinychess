@@ -41,10 +41,10 @@ constexpr int kSquares = 8;
 constexpr int kBoard = kCell * kSquares;
 constexpr int kBorder = 2;
 constexpr int kBoardWindow = kBoard + kBorder * 2;
-constexpr int kMenuWidth = kCell * 2;
+constexpr int kMenuWidth = kCell * 2 + 2;
 constexpr int kWindowWidth = kBoardWindow + kMenuWidth;
 constexpr int kWindowHeight = kBoardWindow;
-// The board's 2 px right frame is the same colour as the menu, so the strip reads 34 px wide.
+// The board's 2 px right frame is the same colour as the menu, so the strip reads 36 px wide.
 constexpr int kMenuVisualX = kBoardWindow - kBorder;
 constexpr int kMenuVisualWidth = kMenuWidth + kBorder;
 constexpr int kMenuItems = 4;
@@ -52,9 +52,9 @@ constexpr int kMenuIcon = 16;
 constexpr uint32_t kMenuIconLight = 0xFFFFFFFF;
 // Temporary style switch: true paints the light icon pixels in the menu brown.
 constexpr bool kMenuIconBrown = false;
-constexpr int kMenuNiche = 22;
+constexpr int kMenuNiche = 24;
 constexpr int kMenuNicheX = kMenuVisualX + 6;
-constexpr int kMenuNicheTop = 16;
+constexpr int kMenuNicheTop = 12;
 constexpr int kMenuNicheGap = 4;
 constexpr int kMenuNicheStride = kMenuNiche + kMenuNicheGap;
 constexpr int kMargin = 24;
@@ -858,7 +858,7 @@ void DrawSideMenu() {
 
     Fill(x + 3, y + 3, kMenuNiche - 6, kMenuNiche - 6, kColourDark);
 
-    DrawMenuArt(index, x + 3, y + 3);
+    DrawMenuArt(index, x + 4, y + 4);
   }
 }
 

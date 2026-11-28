@@ -1,5 +1,10 @@
 # Novedades
 
+## 0.1.28 - 2026-11-27
+
+- **Más aire y menú más ancho.** Los iconos ganan 1 px de aire por lado (botón de 24). La caja marrón
+  y el menú lateral crecen 2 px, y la ventana pasa a 166×132.
+
 ## 0.1.27 - 2026-11-27
 
 - **Borde limpio y fondo más oscuro.** Se van los cuadraditos de las esquinas: el marco queda en
