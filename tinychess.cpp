@@ -82,7 +82,11 @@ constexpr uint32_t kColourCheck = 0xFFD64535;
 constexpr uint32_t kColourDot = 0xFF3C5A3C;
 constexpr uint32_t kColourMate = 0xFFB03A2E;
 constexpr uint32_t kColourDraw = 0xFF6E6E6E;
-constexpr uint32_t kColourPillFill = 0xFFF2EFE2;
+constexpr uint32_t kColourPlaqueFace = 0xFFF0E6D2;
+constexpr uint32_t kColourPlaqueShade = 0xFFD9C9A9;
+constexpr uint32_t kColourPlaqueLight = 0xFFFFF8E8;
+constexpr uint32_t kColourPlaqueWood = 0xFFC69A6E;
+constexpr uint32_t kColourPlaqueGrain = 0xFF8C653F;
 constexpr uint32_t kColourMenuActive = 0xFF5A4230;
 constexpr uint32_t kColourMenuAccent = 0xFFF2EFE2;
 constexpr uint32_t kColourMenuEdge = 0xFF1A1A14;
@@ -757,43 +761,52 @@ void DrawText5x7(const char* text, int x, int y, uint32_t colour, bool vertical)
   }
 }
 
-bool InsideCapsule(int x, int y, int width, int height) {
-  if (x < 0 || y < 0 || x >= width || y >= height) return false;
-  const int radius = height / 2;
-  if (x >= radius && x < width - radius) return true;
-  const float centre = (float)(x < radius ? radius : width - radius);
-  const float dx = (float)x + 0.5f - centre;
-  const float dy = (float)y + 0.5f - (float)radius;
-  return dx * dx + dy * dy <= (float)(radius * radius);
+void DrawPlaqueDiamond(int x, int y) {
+  Fill(x + 2, y, 1, 1, kColourMenuFrame);
+  Fill(x + 1, y + 1, 3, 1, kColourMenuFrame);
+  Fill(x, y + 2, 5, 1, kColourMenuFrame);
+  Fill(x + 1, y + 3, 3, 1, kColourMenuFrame);
+  Fill(x + 2, y + 4, 1, 1, kColourMenuFrame);
 }
 
-void DrawCapsule(int x, int y, int width, int height, uint32_t border, uint32_t fill) {
-  for (int row = 0; row < height; ++row) {
-    for (int column = 0; column < width; ++column) {
-      if (InsideCapsule(column, row, width, height)) Pixel(x + column, y + row, border);
-    }
-  }
-  for (int row = 0; row < height - 4; ++row) {
-    for (int column = 0; column < width - 4; ++column) {
-      if (InsideCapsule(column, row, width - 4, height - 4)) {
-        Pixel(x + 2 + column, y + 2 + row, fill);
-      }
-    }
-  }
-}
+void DrawLobbyPlaque() {
+  constexpr int kPlaqueWidth = kCell * 5;
+  constexpr int kPlaqueHeight = kCell + 4;
+  const int x = kBorder + (kBoard - kPlaqueWidth) / 2;
+  const int y = kBorder + (kBoard - kPlaqueHeight) / 2;
 
-void DrawLobbyPill() {
-  // Four cells wide plus half a cell on each side; the height stays one cell.
-  constexpr int kPillWidth = kCell * 5;
-  constexpr int kPillHeight = kCell;
-  const int x = kBorder + (kBoard - kPillWidth) / 2;
-  const int y = kBorder + (kBoard - kPillHeight) / 2;
-  DrawCapsule(x, y, kPillWidth, kPillHeight, kColourBorder, kColourPillFill);
+  Fill(x, y, kPlaqueWidth, kPlaqueHeight, kColourMenuEdge);
+
+  Fill(x + 1, y + 1, kPlaqueWidth - 2, 1, kColourPlaqueWood);
+  Fill(x + 1, y + 2, kPlaqueWidth - 2, 1, kColourPlaqueGrain);
+  Fill(x + 1, y + kPlaqueHeight - 3, kPlaqueWidth - 2, 1, kColourPlaqueGrain);
+  Fill(x + 1, y + kPlaqueHeight - 2, kPlaqueWidth - 2, 1, kColourPlaqueWood);
+  Fill(x + 1, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueWood);
+  Fill(x + 2, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueGrain);
+  Fill(x + kPlaqueWidth - 3, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueGrain);
+  Fill(x + kPlaqueWidth - 2, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueWood);
+
+  Fill(x + 3, y + 3, kPlaqueWidth - 6, 1, kColourMenuAccent);
+  Fill(x + 3, y + kPlaqueHeight - 4, kPlaqueWidth - 6, 1, kColourMenuAccent);
+  Fill(x + 3, y + 3, 1, kPlaqueHeight - 6, kColourMenuAccent);
+  Fill(x + kPlaqueWidth - 4, y + 3, 1, kPlaqueHeight - 6, kColourMenuAccent);
+
+  Fill(x + 4, y + 4, kPlaqueWidth - 8, kPlaqueHeight - 8, kColourPlaqueFace);
+  Fill(x + 4, y + 4, kPlaqueWidth - 8, 1, kColourPlaqueShade);
+  Fill(x + 4, y + 4, 1, kPlaqueHeight - 8, kColourPlaqueShade);
+  Fill(x + 4, y + kPlaqueHeight - 5, kPlaqueWidth - 8, 1, kColourPlaqueLight);
+  Fill(x + kPlaqueWidth - 5, y + 4, 1, kPlaqueHeight - 8, kColourPlaqueLight);
+
+  DrawPlaqueDiamond(x + 6, y + 7);
+  DrawPlaqueDiamond(x + kPlaqueWidth - 11, y + 7);
 
   const char* text = "tinychess";
   const int textWidth = Text5x7Width(text);
-  DrawText5x7(text, x + (kPillWidth - textWidth + 1) / 2, y + (kPillHeight - 7 + 1) / 2,
-              kColourBorder, false);
+  const int textX = x + (kPlaqueWidth - textWidth + 1) / 2 - 1;
+  const int textY = y + (kPlaqueHeight - 7 + 1) / 2 - 1;
+  // He asked for the whole word 1 px higher and 1 px left, and only the leading t 1 px right within it.
+  DrawText5x7("t", textX + 1, textY, kColourBorder, false);
+  DrawText5x7(text + 1, textX + 6, textY, kColourBorder, false);
 }
 
 // The menu icons are 16x16 PNG art (cream pixel drawing on transparency), embedded as RCDATA.
@@ -938,7 +951,7 @@ void PaintBoard() {
     }
   }
 
-  if (g_screen == Screen::Lobby) DrawLobbyPill();
+  if (g_screen == Screen::Lobby) DrawLobbyPlaque();
   DrawSideMenu();
 }
 

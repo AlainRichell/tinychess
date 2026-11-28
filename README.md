@@ -4,14 +4,15 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.1.4)
+## Qué hace hoy (0.1.7)
 
 - **Ventana de 164×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
   menú lateral de dos celdas (32 px), del mismo color del marco. No se redimensiona.
-- **Pantalla inicial.** La posición inicial, la píldora de 80×16 (cuatro celdas más media a cada
-  lado) con «tinychess» en minúsculas y el menú lateral como una columna tallada: marco gótico,
-  cuatro nichos con partida (espadas), observar (ojo), opciones (engranaje) y salir (encendido).
-- **Búsqueda.** Clic en la espada o Enter: la píldora y las piezas desaparecen y las 64 celdas
+- **Pantalla inicial.** La posición inicial, la placa de 80×20 con marco de madera de dos tonos, cara
+  de pergamino y un rombo a cada lado del texto «tinychess», y el menú lateral como una columna
+  tallada: marco gótico, cuatro nichos con partida (espadas), observar (ojo), opciones (engranaje) y
+  salir (encendido).
+- **Búsqueda.** Clic en la espada o Enter: la placa y las piezas desaparecen y las 64 celdas
   alternan claro/oscuro cada 500 ms; el nicho activo se enciende. El ojo busca partidas para
   observar (la red lo conectará cuando exista). Esc vuelve al inicio (provisional; la red es el paso
   siguiente).

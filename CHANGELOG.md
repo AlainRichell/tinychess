@@ -1,5 +1,22 @@
 # Novedades
 
+## 0.1.7 - 2026-11-27
+
+- **Texto de la placa, junto.** La palabra «tinychess» se mueve 1 px a la izquierda como bloque; la
+  «t» conserva su desfase de 1 px y los rombos no se tocan. Queda centrada entre ellos.
+
+## 0.1.6 - 2026-11-27
+
+- **Ajuste del texto de la placa.** La palabra «tinychess» sube 1 px y solo la «t» se mueve 1 px a la
+  derecha; el resto de las letras y los rombos quedan donde estaban.
+
+## 0.1.5 - 2026-11-27
+
+- **La píldora es una placa.** El cartel «tinychess» deja de ser una cápsula: ahora es un
+  rectángulo de 80×20 con marco de madera de dos tonos (borde oscuro, veta clara y oscura, línea
+  crema), cara de pergamino con bisel hundido y un rombo de 5×5 a cada lado del texto. Sigue en el
+  centro del tablero, en el mismo sitio.
+
 ## 0.1.4 - 2026-11-27
 
 - **El menú, una pieza tallada.** El menú deja de ser una tira plana: un marco de cuatro capas
