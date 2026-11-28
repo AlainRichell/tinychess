@@ -1,5 +1,10 @@
 # Novedades
 
+## 0.1.31 - 2026-11-27
+
+- **Esquinas de la placa.** Las maderas de arriba y abajo pasan a dibujarse después que las laterales,
+  así tapan las esquinas como se pidió.
+
 ## 0.1.30 - 2026-11-27
 
 - **Otro pixel a la derecha.** La caja marrón se mueve 1 px más a la derecha y el menú lateral crece

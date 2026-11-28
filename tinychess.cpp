@@ -780,14 +780,15 @@ void DrawLobbyPlaque() {
 
   Fill(x, y, kPlaqueWidth, kPlaqueHeight, kColourMenuEdge);
 
-  Fill(x + 1, y + 1, kPlaqueWidth - 2, 1, kColourPlaqueWood);
-  Fill(x + 1, y + 2, kPlaqueWidth - 2, 1, kColourPlaqueGrain);
-  Fill(x + 1, y + kPlaqueHeight - 3, kPlaqueWidth - 2, 1, kColourPlaqueGrain);
-  Fill(x + 1, y + kPlaqueHeight - 2, kPlaqueWidth - 2, 1, kColourPlaqueWood);
   Fill(x + 1, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueWood);
   Fill(x + 2, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueGrain);
   Fill(x + kPlaqueWidth - 3, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueGrain);
   Fill(x + kPlaqueWidth - 2, y + 1, 1, kPlaqueHeight - 2, kColourPlaqueWood);
+
+  Fill(x + 1, y + 1, kPlaqueWidth - 2, 1, kColourPlaqueWood);
+  Fill(x + 1, y + 2, kPlaqueWidth - 2, 1, kColourPlaqueGrain);
+  Fill(x + 1, y + kPlaqueHeight - 3, kPlaqueWidth - 2, 1, kColourPlaqueGrain);
+  Fill(x + 1, y + kPlaqueHeight - 2, kPlaqueWidth - 2, 1, kColourPlaqueWood);
 
   Fill(x + 3, y + 3, kPlaqueWidth - 6, 1, kColourMenuAccent);
   Fill(x + 3, y + kPlaqueHeight - 4, kPlaqueWidth - 6, 1, kColourMenuAccent);
