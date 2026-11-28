@@ -1,5 +1,10 @@
 # Novedades
 
+## 0.1.32 - 2026-11-27
+
+- **Exhibición en el inicio.** El tablero del lobby juega solo: cada segundo elige una jugada legal
+  al azar, alternando blancas y negras; si no hay jugadas, vuelve a la posición inicial.
+
 ## 0.1.31 - 2026-11-27
 
 - **Esquinas de la placa.** Las maderas de arriba y abajo pasan a dibujarse después que las laterales,

@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -65,6 +66,8 @@ constexpr UINT kCommandShow = WM_APP + 2;
 constexpr UINT kHotkeyToggle = 1;
 constexpr UINT kBlinkTimer = 2;
 constexpr UINT kBlinkMs = 500;
+constexpr UINT kLobbyTimer = 3;
+constexpr UINT kLobbyMs = 1000;
 
 constexpr int kMenuToggle = 100;
 constexpr int kMenuNew = 101;
@@ -502,6 +505,8 @@ enum class GameState { Playing, Checkmate, Stalemate };
 enum class Screen { Lobby, Searching, Game };
 
 Position g_position = InitialPosition();
+Position g_lobbyPosition = InitialPosition();
+std::mt19937 g_lobbyRng(std::random_device{}());
 std::vector<Move> g_legal;
 std::vector<Move> g_selectedMoves;
 int g_selected = -1;
@@ -895,8 +900,9 @@ void PaintBoard() {
   }
 
   if (g_screen == Screen::Game || g_screen == Screen::Lobby) {
+    const Position& shown = g_screen == Screen::Lobby ? g_lobbyPosition : g_position;
     for (int square = 0; square < 64; ++square) {
-      const int piece = g_position.board[square];
+      const int piece = shown.board[square];
       if (piece) DrawPiece(square, piece);
     }
   }
@@ -981,7 +987,31 @@ void ResetGame() {
   RefreshPosition();
 }
 
+void ResetLobbyDemo() {
+  g_lobbyPosition = InitialPosition();
+}
+
+void AdvanceLobbyDemo() {
+  std::vector<Move> moves = LegalMoves(g_lobbyPosition);
+  if (moves.empty()) {
+    g_lobbyPosition = InitialPosition();
+    return;
+  }
+  std::uniform_int_distribution<size_t> pick(0, moves.size() - 1);
+  ApplyMove(g_lobbyPosition, moves[pick(g_lobbyRng)]);
+}
+
+void StartLobbyDemo() {
+  ResetLobbyDemo();
+  if (g_window) SetTimer(g_window, kLobbyTimer, kLobbyMs, nullptr);
+}
+
+void StopLobbyDemo() {
+  if (g_window) KillTimer(g_window, kLobbyTimer);
+}
+
 void StartSearch(bool watch) {
+  StopLobbyDemo();
   if (g_screen == Screen::Game) return;
   if (g_screen == Screen::Searching) {
     if (g_watchSearch == watch) return;
@@ -1010,6 +1040,7 @@ void GoToLobby() {
   g_watchSearch = false;
   g_screen = Screen::Lobby;
   ResetGame();
+  StartLobbyDemo();
 }
 
 void PlayMove(const Move& move) {
@@ -1356,6 +1387,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         InvalidateRect(window, nullptr, FALSE);
         return 0;
       }
+      if (wparam == kLobbyTimer && g_screen == Screen::Lobby) {
+        AdvanceLobbyDemo();
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+      }
       break;
 
     case WM_DPICHANGED: {
@@ -1410,6 +1446,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 
     case WM_DESTROY:
       KillTimer(window, kBlinkTimer);
+      KillTimer(window, kLobbyTimer);
       SaveOptions();
       RemoveTrayIcon();
       UnregisterHotKey(window, kHotkeyToggle);
@@ -1497,6 +1534,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   RegisterHotKey(g_window, kHotkeyToggle, MOD_CONTROL | MOD_ALT, 'C');
   AddTrayIcon();
   RefreshPosition();
+  StartLobbyDemo();
 
   MSG message{};
   while (GetMessageW(&message, nullptr, 0, 0) > 0) {
