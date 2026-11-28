@@ -49,9 +49,9 @@ constexpr int kMenuVisualX = kBoardWindow - kBorder;
 constexpr int kMenuVisualWidth = kMenuWidth + kBorder;
 constexpr int kMenuItems = 4;
 constexpr int kMenuIcon = 16;
-constexpr int kMenuNiche = 26;
-constexpr int kMenuNicheX = kMenuVisualX + 4;
-constexpr int kMenuNicheTop = 8;
+constexpr int kMenuNiche = 22;
+constexpr int kMenuNicheX = kMenuVisualX + 6;
+constexpr int kMenuNicheTop = 16;
 constexpr int kMenuNicheGap = 4;
 constexpr int kMenuNicheStride = kMenuNiche + kMenuNicheGap;
 constexpr int kMargin = 24;
@@ -823,6 +823,18 @@ void DrawMenuArt(int index, int x, int y) {
 
 void DrawSideMenu() {
   Fill(kMenuVisualX + kBorder, 0, kMenuVisualWidth - kBorder, kWindowHeight, kColourBorder);
+  Fill(kMenuVisualX + kBorder, kBorder, kMenuVisualWidth - 2 * kBorder, kBoard, kColourDark);
+
+  const int wellX = kMenuNicheX - 2;
+  const int wellY = kMenuNicheTop - 4;
+  const int wellW = kMenuNiche + 4;
+  const int wellH = (kMenuItems - 1) * kMenuNicheStride + kMenuNiche + 8;
+
+  Fill(wellX, wellY, wellW, 1, kColourMenuEdge);
+  Fill(wellX, wellY, 1, wellH, kColourMenuEdge);
+  Fill(wellX, wellY + wellH - 1, wellW, 1, kColourMenuAccent);
+  Fill(wellX + wellW - 1, wellY, 1, wellH, kColourMenuAccent);
+  Fill(wellX + 1, wellY + 1, wellW - 2, wellH - 2, kColourBorder);
 
   for (int index = 0; index < kMenuItems; ++index) {
     const bool active = g_screen == Screen::Searching &&
@@ -840,7 +852,7 @@ void DrawSideMenu() {
 
     Fill(x + 1, y + 1, kMenuNiche - 2, kMenuNiche - 2, wellColour);
 
-    DrawMenuArt(index, x + 5, y + 5);
+    DrawMenuArt(index, x + 3, y + 3);
   }
 }
 

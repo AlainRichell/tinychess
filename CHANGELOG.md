@@ -1,5 +1,16 @@
 # Novedades
 
+## 0.1.19 - 2026-11-27
+
+- **Menú con hendidura.** Borde exterior del tablero igual; fuera, el tan de la celda oscura; los
+  cuatro botones más juntos y centrados dentro de un rectángulo del color del menú con bisel hundido
+  (oscuro arriba/izquierda, clarito abajo/derecha).
+
+## 0.1.18 - 2026-11-27
+
+- **Botones más chicos.** El cuadrado de cada botón pasa de 26 a 22 px (2 px menos por lado); los
+  iconos quedan en el mismo sitio y el borde exterior del menú sigue siendo el del tablero.
+
 ## 0.1.17 - 2026-11-27
 
 - **Menú plano.** Quedan solo los cuatro botones: se van los puntos blancos, la cruz, los remates, la
