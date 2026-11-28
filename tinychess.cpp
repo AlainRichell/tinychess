@@ -49,6 +49,9 @@ constexpr int kMenuVisualX = kBoardWindow - kBorder;
 constexpr int kMenuVisualWidth = kMenuWidth + kBorder;
 constexpr int kMenuItems = 4;
 constexpr int kMenuIcon = 16;
+constexpr uint32_t kMenuIconLight = 0xFFFFFFFF;
+// Temporary style switch: true paints the light icon pixels in the menu brown.
+constexpr bool kMenuIconBrown = false;
 constexpr int kMenuNiche = 22;
 constexpr int kMenuNicheX = kMenuVisualX + 6;
 constexpr int kMenuNicheTop = 16;
@@ -814,9 +817,14 @@ void DrawMenuArt(int index, int x, int y) {
   const uint32_t* art = g_menuArt[index];
   for (int row = 0; row < kMenuIcon; ++row) {
     for (int column = 0; column < kMenuIcon; ++column) {
-      const uint32_t colour = art[row * kMenuIcon + column];
+      uint32_t colour = art[row * kMenuIcon + column];
       const int alpha = (int)(colour >> 24);
-      if (alpha) BlendPixel(x + column, y + row, colour, alpha);
+      if (alpha) {
+        if (kMenuIconBrown && (colour & 0xFFFFFF) != (kColourMenuEdge & 0xFFFFFF)) {
+          colour = (colour & 0xFF000000) | (kColourBorder & 0xFFFFFF);
+        }
+        BlendPixel(x + column, y + row, colour, alpha);
+      }
     }
   }
 }
@@ -837,20 +845,18 @@ void DrawSideMenu() {
   Fill(wellX + 1, wellY + 1, wellW - 2, wellH - 2, kColourBorder);
 
   for (int index = 0; index < kMenuItems; ++index) {
-    const bool active = g_screen == Screen::Searching &&
-                        ((index == 0 && !g_watchSearch) || (index == 1 && g_watchSearch));
-    const bool hover = g_menuHover == index && !active;
     const int x = kMenuNicheX;
     const int y = kMenuNicheTop + index * kMenuNicheStride;
-    const uint32_t frameColour = active || hover ? kColourMenuAccent : kColourMenuInactive;
-    const uint32_t wellColour = active ? kColourMenuActive : (hover ? kColourMenuHover : kColourMenuWell);
 
-    Fill(x, y, kMenuNiche, 1, frameColour);
-    Fill(x, y + kMenuNiche - 1, kMenuNiche, 1, frameColour);
-    Fill(x, y, 1, kMenuNiche, frameColour);
-    Fill(x + kMenuNiche - 1, y, 1, kMenuNiche, frameColour);
+    for (int band = 0; band < 3; ++band) {
+      const uint32_t colour = band == 1 ? kMenuIconLight : kColourMenuEdge;
+      Fill(x, y + band, kMenuNiche, 1, colour);
+      Fill(x, y + kMenuNiche - 1 - band, kMenuNiche, 1, colour);
+      Fill(x + band, y, 1, kMenuNiche, colour);
+      Fill(x + kMenuNiche - 1 - band, y, 1, kMenuNiche, colour);
+    }
 
-    Fill(x + 1, y + 1, kMenuNiche - 2, kMenuNiche - 2, wellColour);
+    Fill(x + 3, y + 3, kMenuNiche - 6, kMenuNiche - 6, kColourDark);
 
     DrawMenuArt(index, x + 3, y + 3);
   }

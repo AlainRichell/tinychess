@@ -1,5 +1,44 @@
 # Novedades
 
+## 0.1.27 - 2026-11-27
+
+- **Borde limpio y fondo más oscuro.** Se van los cuadraditos de las esquinas: el marco queda en
+  oscuro–claro–oscuro. El fondo del botón pasa al marrón de la celda oscura.
+
+## 0.1.26 - 2026-11-27
+
+- **Borde con el claro de los iconos.** La línea clara del marco y el centro de las esquinas pasan al
+  blanco de los iconos; los filos oscuros no cambian.
+
+## 0.1.25 - 2026-11-27
+
+- **Reversión de la prueba de iconos.** Vuelven los iconos claros; `kMenuIconBrown` queda apagado.
+
+## 0.1.24 - 2026-11-27
+
+- **Prueba de iconos marrones.** Los iconos del menú pintan sus píxeles claros en el marrón del fondo
+  y conservan el contorno oscuro. Es un cambio reversible (`kMenuIconBrown`).
+
+## 0.1.23 - 2026-11-27
+
+- **Esquinas cuadradas.** Cada esquina de la cajita lleva un cuadradito de borde oscuro y centro
+  claro, en lugar del cruce de las líneas del marco.
+
+## 0.1.22 - 2026-11-27
+
+- **Borde interno oscuro.** La cajita queda con los dos filos del marco en el oscuro de la paleta y
+  la línea clara en medio; el relleno sigue en el color de la celda clara.
+
+## 0.1.21 - 2026-11-27
+
+- **Borde oscuro y relleno claro.** El filo exterior de cada cajita pasa al oscuro de la paleta; el
+  marco sigue claro con la línea al medio y el relleno de adentro toma el color de la celda clara.
+
+## 0.1.20 - 2026-11-27
+
+- **Botones como cajita.** El marco de cada botón pasa a 3 px con una línea clara por el medio del
+  grosor; todo el borde en tonos claros y el interior oscuro, con el icono al ras.
+
 ## 0.1.19 - 2026-11-27
 
 - **Menú con hendidura.** Borde exterior del tablero igual; fuera, el tan de la celda oscura; los
