@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.1.34 - 2026-11-27
+
+- **Rebobinado más rápido.** La exhibición vuelve hacia atrás cada 50 ms por jugada.
+
+## 0.1.33 - 2026-11-27
+
+- **Final y rollback de la exhibición.** Detecta rey contra rey y material insuficiente, ahogado,
+  jaque mate y 50 jugadas. Guarda las posiciones y las rebobina cada 100 ms hasta la inicial; después
+  arranca otra partida aleatoria.
+
 ## 0.1.32 - 2026-11-27
 
 - **Exhibición en el inicio.** El tablero del lobby juega solo: cada segundo elige una jugada legal

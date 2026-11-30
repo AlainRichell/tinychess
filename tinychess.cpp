@@ -68,6 +68,7 @@ constexpr UINT kBlinkTimer = 2;
 constexpr UINT kBlinkMs = 500;
 constexpr UINT kLobbyTimer = 3;
 constexpr UINT kLobbyMs = 1000;
+constexpr UINT kLobbyRollbackMs = 50;
 
 constexpr int kMenuToggle = 100;
 constexpr int kMenuNew = 101;
@@ -462,6 +463,37 @@ std::vector<Move> LegalMoves(const Position& position) {
   return legal;
 }
 
+// A position is dead when neither side can ever checkmate. Kings only, a lone bishop or knight,
+// or bishops that all live on one colour square.
+bool InsufficientMaterial(const Position& position) {
+  int knights = 0;
+  int bishops = 0;
+  int others = 0;
+  int bishopColour = -1;
+  bool sameColour = true;
+  for (int square = 0; square < 64; ++square) {
+    const int piece = position.board[square];
+    if (!piece || TypeOf(piece) == kKing) continue;
+    const int type = TypeOf(piece);
+    if (type == kBishop) {
+      ++bishops;
+      const int colour = (square / 8 + square % 8) & 1;
+      if (bishopColour < 0) {
+        bishopColour = colour;
+      } else if (colour != bishopColour) {
+        sameColour = false;
+      }
+    } else if (type == kKnight) {
+      ++knights;
+    } else {
+      ++others;
+    }
+  }
+  if (others) return false;
+  if (bishops + knights <= 1) return true;
+  return bishops == 2 && knights == 0 && sameColour;
+}
+
 int PieceFromLetter(char letter) {
   switch (letter) {
     case 'p':
@@ -506,6 +538,10 @@ enum class Screen { Lobby, Searching, Game };
 
 Position g_position = InitialPosition();
 Position g_lobbyPosition = InitialPosition();
+std::vector<Move> g_lobbyHistory;
+std::vector<Position> g_lobbyStates;
+bool g_lobbyRollingBack = false;
+int g_lobbyHalfmove = 0;
 std::mt19937 g_lobbyRng(std::random_device{}());
 std::vector<Move> g_legal;
 std::vector<Move> g_selectedMoves;
@@ -989,16 +1025,48 @@ void ResetGame() {
 
 void ResetLobbyDemo() {
   g_lobbyPosition = InitialPosition();
+  g_lobbyHistory.clear();
+  g_lobbyStates.clear();
+  g_lobbyRollingBack = false;
+  g_lobbyHalfmove = 0;
+}
+
+bool LobbyGameOver() {
+  if (InsufficientMaterial(g_lobbyPosition)) return true;
+  if (g_lobbyHalfmove >= 100) return true;
+  return LegalMoves(g_lobbyPosition).empty();
+}
+
+void BeginLobbyRollback() {
+  if (g_lobbyRollingBack) return;
+  g_lobbyRollingBack = true;
+  if (g_window) SetTimer(g_window, kLobbyTimer, kLobbyRollbackMs, nullptr);
+}
+
+bool UndoLobbyDemo() {
+  if (g_lobbyStates.empty()) return false;
+  g_lobbyPosition = g_lobbyStates.back();
+  g_lobbyStates.pop_back();
+  if (!g_lobbyHistory.empty()) g_lobbyHistory.pop_back();
+  return true;
 }
 
 void AdvanceLobbyDemo() {
+  if (g_lobbyRollingBack) return;
   std::vector<Move> moves = LegalMoves(g_lobbyPosition);
   if (moves.empty()) {
-    g_lobbyPosition = InitialPosition();
+    BeginLobbyRollback();
     return;
   }
   std::uniform_int_distribution<size_t> pick(0, moves.size() - 1);
-  ApplyMove(g_lobbyPosition, moves[pick(g_lobbyRng)]);
+  const Move move = moves[pick(g_lobbyRng)];
+  const bool pawnMove = TypeOf(g_lobbyPosition.board[move.from]) == kPawn;
+  const bool capture = g_lobbyPosition.board[move.to] != 0 || move.ep;
+  g_lobbyStates.push_back(g_lobbyPosition);
+  g_lobbyHistory.push_back(move);
+  ApplyMove(g_lobbyPosition, move);
+  g_lobbyHalfmove = (pawnMove || capture) ? 0 : g_lobbyHalfmove + 1;
+  if (LobbyGameOver()) BeginLobbyRollback();
 }
 
 void StartLobbyDemo() {
@@ -1008,6 +1076,14 @@ void StartLobbyDemo() {
 
 void StopLobbyDemo() {
   if (g_window) KillTimer(g_window, kLobbyTimer);
+}
+
+void TickLobbyDemo() {
+  if (g_lobbyRollingBack) {
+    if (!UndoLobbyDemo()) StartLobbyDemo();
+    return;
+  }
+  AdvanceLobbyDemo();
 }
 
 void StartSearch(bool watch) {
@@ -1388,7 +1464,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         return 0;
       }
       if (wparam == kLobbyTimer && g_screen == Screen::Lobby) {
-        AdvanceLobbyDemo();
+        TickLobbyDemo();
         InvalidateRect(window, nullptr, FALSE);
         return 0;
       }
