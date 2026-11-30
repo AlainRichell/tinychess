@@ -1,5 +1,39 @@
 # Novedades
 
+## 0.2.2 - 2026-11-30
+
+- **Cartel de búsqueda.** Mientras espera pareja, el tablero muestra un cartel como el del resultado
+  con «buscando» y puntos que aparecen cada 300 ms. El texto queda alineado a la izquierda dentro de
+  un ancho fijo, así la palabra no se mueve cuando cambian los puntos.
+
+## 0.2.1 - 2026-11-30
+
+- **Descubrimiento en todas las interfaces.** El anuncio UDP ya no depende del broadcast limitado:
+  se manda también al broadcast dirigido de cada adaptador activo (así una VPN o un adaptador
+  virtual no se lleva el paquete). Sigue el 127.0.0.1 para probar en una sola PC.
+- **Estado de la red.** El tooltip de la bandeja muestra cuántas instancias ve mientras busca
+  («0 en la red», «1 en la red»); si el puerto UDP no se pudo abrir, lo dice directamente. Sirve
+  para separar un problema de firewall/red de uno de emparejamiento.
+
+## 0.2.0 - 2026-11-30
+
+- **Ajedrez en la red local.** Cada instancia se anuncia por UDP (puerto 45871); la que lleva más
+  tiempo esperando inicia la conexión TCP (45872), arbitra y juega blancas. La otra acepta, juega
+  negras y ve el tablero girado. Un tercero libre mira una partida en curso y sigue esperando a otro
+  libre para jugar.
+- **Partida y observar son acciones.** La búsqueda arranca con la espada o el ojo; el tablero del
+  inicio sigue con la exhibición aleatoria. El ojo abre la lista de partidas en curso (id contra id)
+  y al elegir una se ve el tablero desde blancas.
+- **Resultado y abandono.** El jaque mate, el ahogado, el material insuficiente y las 50 jugadas
+  terminan la partida; el resultado queda hasta tocar algo y después vuelve a la bolsa. Si el rival
+  se cae, a los 60 s gana el que quedó, con el aviso «rival se fue».
+- **La ventana se muestra cuando toca.** Si está oculta y llega el turno, aparece sola; también
+  cuando termina la partida.
+- **Bandera oculta `--multi`.** Permite abrir dos instancias en la misma PC (sin el bloqueo de
+  instancia única y con puerto TCP propio) para probar el emparejamiento.
+- **Sin cifrado ni autenticación.** Es una LAN de confianza; Windows puede pedir permiso de red la
+  primera vez y el aislamiento de clientes del Wi-Fi puede impedir que se vean.
+
 ## 0.1.34 - 2026-11-27
 
 - **Rebobinado más rápido.** La exhibición vuelve hacia atrás cada 50 ms por jugada.

@@ -4,35 +4,43 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.1.34)
+## Qué hace hoy (0.2.0)
 
 - **Ventana de 172×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
   menú lateral de 40 px, del mismo color del marco. No se redimensiona.
 - **Pantalla inicial.** La posición inicial, la placa de 80×20 con marco de madera de dos tonos, cara
-  de pergamino y un rombo a cada lado del texto «tinychess», y el menú lateral como una columna
-  tallada: marco gótico, cuatro nichos con partida (espadas), observar (ojo), opciones (engranaje) y
-  salir (encendido).
-- **Búsqueda.** Clic en la espada o Enter: la placa y las piezas desaparecen y las 64 celdas
-  alternan claro/oscuro cada 500 ms; el nicho activo se enciende. El ojo busca partidas para
-  observar (la red lo conectará cuando exista). Esc vuelve al inicio (provisional; la red es el paso
-  siguiente).
+  de pergamino y un rombo a cada lado del texto «tinychess», y el menú lateral con marco, cuatro
+  botones de 24×24 y sus iconos. Mientras está en el inicio, una exhibición juega sola y rebobina al
+  terminar.
+- **Partida en la red local.** Clic en la espada o Enter: entra en la bolsa y busca pareja; mientras
+  espera, un cartel «buscando» con puntos. Cada instancia se anuncia por UDP; la que lleva más tiempo
+  esperando inicia la conexión TCP, arbitra y juega blancas. La otra juega negras con el tablero
+  girado. La ventana se muestra sola si estaba oculta y llega el turno. Esc vuelve al inicio.
+- **Observar.** El ojo abre la lista de partidas en curso (id contra id); al elegir una se ve desde
+  blancas. El que observa sigue libre y, si aparece un rival, deja de mirar y juega.
+- **Resultado.** Jaque mate, ahogado, material insuficiente y 50 jugadas terminan la partida. El
+  resultado queda hasta tocar algo; después vuelve a la bolsa. Si el rival se cae, a los 60 s gana el
+  que quedó, con «rival se fue».
 - **Motor de ajedrez completo.** Movimientos legales, enroque corto y largo, captura al paso,
-  coronación (automática a dama), jaque, jaque mate y ahogado, listo para arbitrar la partida en red.
+  coronación (automática a dama), jaque, jaque mate y ahogado; el anfitrión arbitra y sincroniza cada
+  jugada y las tablas por material insuficiente o 50 jugadas.
 - **Piezas editables.** Doce PNG de 16×16 en `assets/pieces/` (el set de Retro Chess, MIT) que se
   retocan con cualquier editor de píxeles y se vuelven a incrustar con `build.bat`.
 - **Se arrastra con Alt.** Los bordes de 2 px también sirven de agarre. No hay barra de título; el
   menú vive en la bandeja y en el clic derecho.
 - **Se esconde de una.** Ctrl+Alt+C desde cualquier aplicación, o un clic en el icono de la bandeja.
 - **Siempre encima por defecto.** Se quita desde el menú; la elección queda en `tinychess.ini`.
-- **Una sola instancia.** Abrir el ejecutable otra vez trae al frente la que ya está.
+- **Una sola instancia.** Abrir el ejecutable otra vez trae al frente la que ya está. Para pruebas,
+  `tinychess.exe --multi` abre una segunda instancia con puerto propio.
 - **La posición no se guarda sola.** Como en Tiny Shell: se guarda a mano con «Guardar posición».
 
 ## Cómo se usa
 
-- En la pantalla inicial: clic en la espada (menú derecho) o Enter; las celdas empiezan a alternar
-  mientras busca una partida. El ojo busca partidas para observar; el engranaje abre las opciones
-  (siempre encima, guardar posición); el símbolo de encendido cierra la aplicación.
-- Esc vuelve al inicio mientras busca.
+- En la pantalla inicial: clic en la espada (menú derecho) o Enter para buscar partida; el ojo abre la
+  lista de partidas en curso; el engranaje abre las opciones (siempre encima, guardar posición); el
+  símbolo de encendido cierra la aplicación. En el inicio, las piezas se mueven solas de exhibición.
+- Durante la búsqueda, Esc vuelve al inicio. En la partida, el resultado queda en el tablero hasta
+  que toques algo; entonces vuelve a la bolsa.
 - Clic derecho o bandeja: «Volver al inicio», siempre encima, guardar posición y salir.
 - Alt+arrastrar: mover la ventana. Ctrl+Alt+C: mostrar u ocultar.
 - Alt+F4 esconde la ventana; para cerrar del todo, «Salir» en la bandeja o el símbolo de encendido
@@ -68,10 +76,29 @@ que las piezas, se editan con cualquier editor de píxeles y `build.bat` las inc
 formas de espadas, engranaje y salida están basadas en Material Symbols (Apache 2.0); el ojo es
 propio. El aviso está en `NOTICE.md`.
 
-El menú en sí no es una tira: es una columna con marco de cuatro capas, cuatro nichos de 26×26 con
-esquinas en arco, remates en diamante y un damasco de un solo tono. Los iconos van centrados en el
-nicho con 5 px de aire; el activo enciende el nicho y el hover solo el marco. Si cambiás el tamaño de
-un icono, el nicho no cambia: el aire se reparte solo.
+El menú en sí es una columna con marco propio, un cajón y cuatro botones de 24×24 con marco de 3 px
+(oscuro–claro–oscuro): el icono de 16×16 va en el centro, con 4 px de aire. El marco del menú no
+depende del borde del tablero, así que se puede ocultar más adelante sin dejar huecos.
+
+## La red local
+
+- **Descubrimiento:** cada instancia manda un anuncio UDP al puerto 45871 al broadcast dirigido de
+  cada adaptador activo (y a 127.0.0.1 para pruebas en la misma PC) con su id, si está libre,
+  cuánto lleva esperando y, si arbitra una partida, la posición, el último movimiento y el
+  resultado. Los anuncios se repiten cada segundo.
+- **Emparejamiento:** con las instancias libres ordenadas por tiempo de espera, la más antigua
+  conecta por TCP al puerto 45872 de la siguiente. La más antigua arbitra y juega blancas; la otra
+  juega negras. Si la siguiente no responde, prueba la que sigue.
+- **Sincronización:** el anfitrión aplica la jugada, valida y manda la posición completa al invitado;
+  el invitado manda su jugada y el anfitrión la valida. Cada uno ve su lado abajo.
+- **Observar:** el ojo escucha los anuncios de las partidas en curso y muestra la lista; al elegir
+  una, el tablero se pinta con la posición del anfitrión y sigue sus anuncios. El observador sigue
+  libre: cuando aparece otro libre, el emparejamiento lo saca de la lista.
+- **Abandono:** si la conexión se corta, se espera un minuto; después gana el que quedó y el resultado
+  queda hasta tocar algo.
+
+En la misma PC, `tinychess.exe --multi` abre una segunda instancia sin el bloqueo de instancia única
+y con puerto TCP propio; sirve para probar el emparejamiento sin otra máquina.
 
 ## Compilar
 
@@ -81,10 +108,6 @@ Queda `tinychess.exe`: un solo binario estático, sin runtime que instalar.
 
 ## Lo que sigue
 
-- **Red local automática.** UDP en la subred para encontrarse; la instancia libre más antigua arbitra
-  y juega blancas, la otra juega negras con el tablero girado. Un tercero libre espera a otro libre
-  (el cuarto) para jugar; observar ya tiene su icono (el ojo), no entra solo: la red lo conectará a
-  las partidas en curso.
 - Elección de pieza al coronar.
-- Tablas por repetición y regla de 50 movimientos.
+- Tablas por repetición.
 - Sonido de movimiento y captura.

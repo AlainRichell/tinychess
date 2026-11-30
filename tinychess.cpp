@@ -7,17 +7,22 @@
 #define UNICODE
 #define _UNICODE
 
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <iphlpapi.h>
 #include <strsafe.h>
 #include <wincodec.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <random>
 #include <string>
 #include <vector>
@@ -69,6 +74,21 @@ constexpr UINT kBlinkMs = 500;
 constexpr UINT kLobbyTimer = 3;
 constexpr UINT kLobbyMs = 1000;
 constexpr UINT kLobbyRollbackMs = 50;
+constexpr UINT kNetTimer = 4;
+constexpr UINT kNetMs = 100;
+constexpr UINT kSearchTimer = 5;
+constexpr UINT kSearchMs = 300;
+constexpr u_short kDiscoveryPort = 45871;
+constexpr u_short kGamePort = 45872;
+constexpr uint32_t kNetMagic = 0x54434853;
+constexpr uint64_t kPeerTimeoutMs = 3000;
+constexpr uint64_t kAbandonTimeoutMs = 60000;
+constexpr uint64_t kConnectTimeoutMs = 2500;
+
+constexpr uint8_t kNetBeacon = 1;
+constexpr uint8_t kNetStart = 2;
+constexpr uint8_t kNetState = 3;
+constexpr uint8_t kNetMove = 4;
 
 constexpr int kMenuToggle = 100;
 constexpr int kMenuNew = 101;
@@ -557,6 +577,90 @@ bool g_watchSearch = false;
 int g_menuPressed = -1;
 int g_menuHover = -1;
 
+#pragma pack(push, 1)
+struct NetPacket {
+  uint32_t magic;
+  uint8_t type;
+  uint8_t free;
+  uint8_t result;
+  uint8_t reserved;
+  uint32_t id;
+  uint32_t hostId;
+  uint32_t guestId;
+  uint32_t gameId;
+  uint16_t tcpPort;
+  uint16_t reserved2;
+  uint64_t freeMs;
+  Position position;
+  int8_t lastFrom;
+  int8_t lastTo;
+  uint8_t moveFrom;
+  uint8_t moveTo;
+  uint8_t movePromo;
+  uint8_t halfmove;
+  uint8_t reserved3[3];
+};
+#pragma pack(pop)
+
+struct PeerInfo {
+  uint32_t id = 0;
+  sockaddr_in address{};
+  uint16_t tcpPort = 0;
+  bool free = false;
+  uint64_t freeMs = 0;
+  uint32_t gameId = 0;
+  uint32_t hostId = 0;
+  uint32_t guestId = 0;
+  uint32_t gameHostSent = 0;
+  Position position{};
+  int lastFrom = -1;
+  int lastTo = -1;
+  uint8_t result = 0;
+  uint64_t seen = 0;
+};
+
+enum class NetRole { None, Host, Guest };
+
+bool g_multiInstance = false;
+uint32_t g_instanceId = 0;
+uint16_t g_tcpPort = kGamePort;
+bool g_netReady = false;
+SOCKET g_netListen = INVALID_SOCKET;
+SOCKET g_netUdp = INVALID_SOCKET;
+SOCKET g_netGame = INVALID_SOCKET;
+SOCKET g_netConnecting = INVALID_SOCKET;
+uint32_t g_netConnectingId = 0;
+uint64_t g_netConnectingSince = 0;
+std::vector<uint8_t> g_netBuffer;
+std::map<uint32_t, PeerInfo> g_peers;
+bool g_inPool = false;
+bool g_poolFree = false;
+uint64_t g_poolSince = 0;
+uint64_t g_lastBeacon = 0;
+NetRole g_netRole = NetRole::None;
+bool g_inGame = false;
+bool g_myWhite = true;
+uint32_t g_gameId = 0;
+uint32_t g_netPeerId = 0;
+uint64_t g_netPeerSeen = 0;
+bool g_disconnected = false;
+uint64_t g_disconnectedAt = 0;
+uint8_t g_result = 0;
+bool g_resultAbandon = false;
+uint8_t g_halfmove = 0;
+bool g_watching = false;
+uint32_t g_watchGameId = 0;
+Position g_watchPosition{};
+int g_watchLastFrom = -1;
+int g_watchLastTo = -1;
+uint8_t g_watchResult = 0;
+uint32_t g_watchHostId = 0;
+uint32_t g_watchGuestId = 0;
+bool g_observeList = false;
+int g_lastPeerCount = -1;
+int g_searchDots = 0;
+std::map<uint32_t, uint64_t> g_badPeers;
+
 bool g_pinned = true;
 bool g_hasSavedPosition = false;
 int g_savedX = 0;
@@ -776,9 +880,26 @@ constexpr uint8_t kFont5x7[26][7] = {
     {0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F},  // z
 };
 
+constexpr uint8_t kFontDigits5x7[10][7] = {
+    {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E},  // 0
+    {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},  // 1
+    {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},  // 2
+    {0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E},  // 3
+    {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02},  // 4
+    {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},  // 5
+    {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E},  // 6
+    {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},  // 7
+    {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},  // 8
+    {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},  // 9
+};
+
+constexpr uint8_t kFontPeriod5x7[7] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x04};
+
 const uint8_t* Glyph5x7(char c) {
   static const uint8_t blank[7] = {};
   if (c >= 'a' && c <= 'z') return kFont5x7[c - 'a'];
+  if (c >= '0' && c <= '9') return kFontDigits5x7[c - '0'];
+  if (c == '.') return kFontPeriod5x7;
   return blank;
 }
 
@@ -904,6 +1025,135 @@ void DrawSideMenu() {
   }
 }
 
+int ViewSquare(int square) {
+  if (g_screen != Screen::Game || g_myWhite) return square;
+  return (7 - square / 8) * 8 + (7 - square % 8);
+}
+
+bool PlayerWon(uint8_t result) {
+  if (result == 0 || result == 3) return false;
+  return (result == 1) == g_myWhite;
+}
+
+std::string ResultLine(bool watched) {
+  const uint8_t result = watched ? g_watchResult : g_result;
+  if (result == 0) return {};
+  if (result == 3) return "tablas";
+  if (!watched) {
+    if (PlayerWon(result)) return g_resultAbandon ? "rival se fue" : "ganaste";
+    return "perdiste";
+  }
+  return result == 1 ? "ganan blancas" : "ganan negras";
+}
+
+void ShowChessWindow();
+void UpdateTrayTip();
+void StartLobbyDemo();
+void StopLobbyDemo();
+bool IsMyTurn();
+
+void DrawResultPanel() {
+  const bool watched = g_screen == Screen::Searching && g_watching;
+  if (g_screen != Screen::Game && !watched) return;
+  const uint8_t result = watched ? g_watchResult : g_result;
+  if (result == 0) return;
+  const std::string line = ResultLine(watched);
+  const int width = Text5x7Width(line.c_str()) + 12;
+  const int x = (kBoardWindow - width) / 2;
+  const int y = (kBoardWindow - 22) / 2;
+  Fill(x, y, width, 22, kColourMenuEdge);
+  Fill(x + 1, y + 1, width - 2, 20, kColourPlaqueFace);
+  DrawText5x7(line.c_str(), x + 6, y + 7, kColourBorder, false);
+}
+
+void DrawSearchPanel() {
+  if (g_screen != Screen::Searching || g_observeList || g_watching) return;
+  char text[16] = {};
+  std::snprintf(text, sizeof(text), "buscando%.*s", g_searchDots, "...");
+  const int width = Text5x7Width("buscando...") + 12;
+  const int x = (kBoardWindow - width) / 2;
+  const int y = (kBoardWindow - 22) / 2;
+  Fill(x, y, width, 22, kColourMenuEdge);
+  Fill(x + 1, y + 1, width - 2, 20, kColourPlaqueFace);
+  DrawText5x7(text, x + 6, y + 7, kColourBorder, false);
+}
+
+void CollectGameList(std::vector<uint32_t>& games) {
+  games.clear();
+  const uint64_t now = GetTickCount64();
+  for (const auto& entry : g_peers) {
+    const PeerInfo& peer = entry.second;
+    if (peer.seen + kPeerTimeoutMs < now) continue;
+    if (!peer.gameId || peer.gameHostSent != peer.id) continue;
+    if (peer.result) continue;
+    games.push_back(peer.gameId);
+  }
+}
+
+int ObserveRowAt(int x, int y, uint32_t& gameId) {
+  std::vector<uint32_t> games;
+  CollectGameList(games);
+  if (games.empty()) return -1;
+  const int left = 10;
+  const int right = kBoardWindow - 10;
+  const int top = 28;
+  const int rowHeight = 12;
+  if (x < left || x >= right || y < top) return -1;
+  const int row = (y - top) / rowHeight;
+  if (row < 0 || row >= (int)games.size() || row >= 8) return -1;
+  gameId = games[row];
+  return row;
+}
+
+void DrawObserveList() {
+  if (!g_observeList || g_screen != Screen::Searching) return;
+  std::vector<uint32_t> games;
+  CollectGameList(games);
+  const int panelX = 8;
+  const int panelY = 10;
+  const int panelW = kBoardWindow - 16;
+  const int panelH = 112;
+  Fill(panelX, panelY, panelW, panelH, kColourMenuEdge);
+  Fill(panelX + 2, panelY + 2, panelW - 4, panelH - 4, kColourPlaqueFace);
+  DrawText5x7("partidas", panelX + 8, panelY + 7, kColourBorder, false);
+  if (games.empty()) {
+    DrawText5x7("sin partidas", panelX + 8, panelY + 24, kColourBorder, false);
+    return;
+  }
+  for (size_t row = 0; row < games.size() && row < 8; ++row) {
+    uint32_t host = 0;
+    uint32_t guest = 0;
+    const auto it = std::find_if(g_peers.begin(), g_peers.end(), [&](const auto& entry) {
+      return entry.second.gameId == games[row];
+    });
+    if (it != g_peers.end()) {
+      host = it->second.hostId;
+      guest = it->second.guestId;
+    }
+    char line[32] = {};
+    std::snprintf(line, sizeof(line), "%04x vs %04x", host, guest);
+    DrawText5x7(line, panelX + 8, panelY + 20 + (int)row * 12, kColourBorder, false);
+  }
+}
+
+void WatchGame(uint32_t gameId) {
+  for (const auto& entry : g_peers) {
+    const PeerInfo& peer = entry.second;
+    if (peer.gameId != gameId) continue;
+    g_watching = true;
+    g_observeList = false;
+    g_watchGameId = gameId;
+    g_watchPosition = peer.position;
+    g_watchLastFrom = peer.lastFrom;
+    g_watchLastTo = peer.lastTo;
+    g_watchResult = peer.result;
+    g_watchHostId = peer.hostId;
+    g_watchGuestId = peer.guestId;
+    if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+    return;
+  }
+}
+
 void PaintBoard() {
   Fill(0, 0, kWindowWidth, kWindowHeight, kColourBorder);
   Fill(kBoardWindow, 0, kMenuWidth, kWindowHeight, kColourBorder);
@@ -928,34 +1178,45 @@ void PaintBoard() {
     }
   }
 
-  if (g_screen == Screen::Game) {
-    if (g_lastFrom >= 0) DrawSquareTint(g_lastFrom, kColourLast, 55);
-    if (g_lastTo >= 0) DrawSquareTint(g_lastTo, kColourLast, 55);
-    if (g_inCheck && g_checkSquare >= 0) DrawSquareTint(g_checkSquare, kColourCheck, 80);
-    if (g_selected >= 0) DrawSquareTint(g_selected, kColourSelect, 65);
+  const bool watching = g_screen == Screen::Searching && g_watching;
+  if (g_screen == Screen::Game || watching) {
+    const int lastFrom = watching ? g_watchLastFrom : g_lastFrom;
+    const int lastTo = watching ? g_watchLastTo : g_lastTo;
+    if (lastFrom >= 0) DrawSquareTint(ViewSquare(lastFrom), kColourLast, 55);
+    if (lastTo >= 0) DrawSquareTint(ViewSquare(lastTo), kColourLast, 55);
+    if (!watching) {
+      if (g_inCheck && g_checkSquare >= 0) DrawSquareTint(ViewSquare(g_checkSquare), kColourCheck, 80);
+      if (g_selected >= 0) DrawSquareTint(ViewSquare(g_selected), kColourSelect, 65);
+    }
   }
 
-  if (g_screen == Screen::Game || g_screen == Screen::Lobby) {
-    const Position& shown = g_screen == Screen::Lobby ? g_lobbyPosition : g_position;
+  const bool showBoard = g_screen == Screen::Game || g_screen == Screen::Lobby || g_screen == Screen::Searching;
+  if (showBoard) {
+    const Position* shown = &g_position;
+    if (g_screen == Screen::Lobby) shown = &g_lobbyPosition;
+    else if (g_screen == Screen::Searching) shown = g_watching ? &g_watchPosition : &g_lobbyPosition;
     for (int square = 0; square < 64; ++square) {
-      const int piece = shown.board[square];
-      if (piece) DrawPiece(square, piece);
+      const int piece = shown->board[square];
+      if (piece) DrawPiece(ViewSquare(square), piece);
     }
   }
 
   if (g_screen == Screen::Game) {
-    if (g_selected >= 0) DrawSquareRing(g_selected, kColourSelect, 255);
+    if (g_selected >= 0) DrawSquareRing(ViewSquare(g_selected), kColourSelect, 255);
 
     bool drawn[64] = {};
     for (const Move& move : g_selectedMoves) {
       if (drawn[move.to]) continue;
       drawn[move.to] = true;
       const bool capture = g_position.board[move.to] != 0 || move.ep;
-      DrawTargetDot(move.to, kColourDot, capture ? 190 : 210, capture);
+      DrawTargetDot(ViewSquare(move.to), kColourDot, capture ? 190 : 210, capture);
     }
   }
 
   if (g_screen == Screen::Lobby) DrawLobbyPlaque();
+  DrawResultPanel();
+  DrawSearchPanel();
+  DrawObserveList();
   DrawSideMenu();
 }
 
@@ -982,8 +1243,22 @@ void Present(HWND window) {
 std::wstring StatusLine() {
   if (g_screen == Screen::Lobby) return L"Tiny Chess — partida, observar u opciones";
   if (g_screen == Screen::Searching) {
-    return g_watchSearch ? L"Tiny Chess — buscando partidas para observar…"
-                         : L"Tiny Chess — buscando partida…";
+    if (!g_netReady) return L"Tiny Chess — no pude abrir la red";
+    if (g_watching) return L"Tiny Chess — observando partida…";
+    if (g_observeList) return L"Tiny Chess — elige una partida";
+    wchar_t suffix[32] = {};
+    StringCchPrintfW(suffix, ARRAYSIZE(suffix), L" (%d en la red)", (int)g_peers.size());
+    const std::wstring base = g_watchSearch ? L"Tiny Chess — buscando partidas para observar…"
+                                            : L"Tiny Chess — buscando partida…";
+    return base + suffix;
+  }
+  if (g_inGame) {
+    if (g_result == 3) return L"Tiny Chess — tablas";
+    if (g_result) return L"Tiny Chess — partida terminada";
+    if (g_disconnected) return L"Tiny Chess — rival desconectado…";
+    std::wstring text = g_myWhite ? L"Tiny Chess — juegas blancas" : L"Tiny Chess — juegas negras";
+    if (IsMyTurn()) text += L" (tu turno)";
+    return text;
   }
   if (g_state == GameState::Checkmate) return L"Tiny Chess — jaque mate";
   if (g_state == GameState::Stalemate) return L"Tiny Chess — tablas por ahogado";
@@ -1086,17 +1361,689 @@ void TickLobbyDemo() {
   AdvanceLobbyDemo();
 }
 
-void StartSearch(bool watch) {
+// -------------------------------------------------------------------------------------------------
+// LAN pool, host/guest sync and spectating
+// -------------------------------------------------------------------------------------------------
+
+bool NetInit() {
+  if (g_netReady) return true;
+  WSADATA wsa{};
+  if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+  if (!g_instanceId) {
+    g_instanceId = (uint32_t)(GetTickCount64() ^ ((uint64_t)GetCurrentProcessId() << 16));
+    if (!g_instanceId) g_instanceId = 1;
+  }
+
+  g_netUdp = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+  if (g_netUdp != INVALID_SOCKET) {
+    BOOL reuse = TRUE;
+    BOOL broadcast = TRUE;
+    setsockopt(g_netUdp, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+    setsockopt(g_netUdp, SOL_SOCKET, SO_BROADCAST, (const char*)&broadcast, sizeof(broadcast));
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(kDiscoveryPort);
+    address.sin_addr.s_addr = INADDR_ANY;
+    if (bind(g_netUdp, (const sockaddr*)&address, sizeof(address)) == SOCKET_ERROR) {
+      closesocket(g_netUdp);
+      g_netUdp = INVALID_SOCKET;
+    } else {
+      u_long nonblocking = 1;
+      ioctlsocket(g_netUdp, FIONBIO, &nonblocking);
+    }
+  }
+
+  g_netListen = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (g_netListen != INVALID_SOCKET) {
+    BOOL reuse = TRUE;
+    setsockopt(g_netListen, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse));
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(g_tcpPort);
+    address.sin_addr.s_addr = INADDR_ANY;
+    const bool bound = bind(g_netListen, (const sockaddr*)&address, sizeof(address)) != SOCKET_ERROR;
+    const bool listening = bound && listen(g_netListen, 4) != SOCKET_ERROR;
+    if (!listening) {
+      closesocket(g_netListen);
+      g_netListen = INVALID_SOCKET;
+    } else {
+      u_long nonblocking = 1;
+      ioctlsocket(g_netListen, FIONBIO, &nonblocking);
+    }
+  }
+
+  g_netReady = g_netUdp != INVALID_SOCKET;
+  if (!g_netReady) {
+    if (g_netListen != INVALID_SOCKET) closesocket(g_netListen);
+    g_netListen = INVALID_SOCKET;
+    WSACleanup();
+    return false;
+  }
+  return true;
+}
+
+void CloseGameSocket() {
+  if (g_netGame != INVALID_SOCKET) {
+    closesocket(g_netGame);
+    g_netGame = INVALID_SOCKET;
+  }
+  g_netBuffer.clear();
+}
+
+void SendPacket(SOCKET socket, const NetPacket& packet) {
+  if (socket == INVALID_SOCKET) return;
+  u_long blocking = 0;
+  ioctlsocket(socket, FIONBIO, &blocking);
+  send(socket, (const char*)&packet, (int)sizeof(packet), 0);
+  u_long nonblocking = 1;
+  ioctlsocket(socket, FIONBIO, &nonblocking);
+}
+
+void SendBeacon() {
+  if (g_netUdp == INVALID_SOCKET || !g_inPool) return;
+  const uint64_t now = GetTickCount64();
+  NetPacket packet{};
+  packet.magic = kNetMagic;
+  packet.type = kNetBeacon;
+  packet.id = g_instanceId;
+  packet.free = g_poolFree ? 1 : 0;
+  packet.freeMs = g_poolFree ? now - g_poolSince : 0;
+  packet.tcpPort = g_tcpPort;
+  if (!g_poolFree && g_netRole == NetRole::Host && g_inGame) {
+    packet.hostId = g_instanceId;
+    packet.guestId = g_netPeerId;
+    packet.gameId = g_gameId;
+    packet.position = g_position;
+    packet.lastFrom = (int8_t)g_lastFrom;
+    packet.lastTo = (int8_t)g_lastTo;
+    packet.result = g_result;
+    packet.halfmove = g_halfmove;
+  }
+
+  sockaddr_in destination{};
+  destination.sin_family = AF_INET;
+  destination.sin_port = htons(kDiscoveryPort);
+  destination.sin_addr.s_addr = INADDR_BROADCAST;
+  sendto(g_netUdp, (const char*)&packet, sizeof(packet), 0, (const sockaddr*)&destination,
+         sizeof(destination));
+  InetPtonA(AF_INET, "127.0.0.1", &destination.sin_addr);
+  sendto(g_netUdp, (const char*)&packet, sizeof(packet), 0, (const sockaddr*)&destination,
+         sizeof(destination));
+
+  ULONG size = 16 * 1024;
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    std::vector<uint8_t> buffer(size);
+    auto* adapters = (IP_ADAPTER_ADDRESSES*)buffer.data();
+    const ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST |
+                        GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_PREFIX;
+    const ULONG result = GetAdaptersAddresses(AF_INET, flags, nullptr, adapters, &size);
+    if (result == ERROR_BUFFER_OVERFLOW) continue;
+    if (result != NO_ERROR) break;
+    for (auto* adapter = adapters; adapter; adapter = adapter->Next) {
+      if (adapter->OperStatus != IfOperStatusUp) continue;
+      if (adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK) continue;
+      for (auto* unicast = adapter->FirstUnicastAddress; unicast; unicast = unicast->Next) {
+        const sockaddr* address = unicast->Address.lpSockaddr;
+        if (!address || address->sa_family != AF_INET) continue;
+        const uint32_t ip = ntohl(((const sockaddr_in*)address)->sin_addr.s_addr);
+        uint32_t mask = 0;
+        if (unicast->OnLinkPrefixLength >= 32) {
+          mask = 0xFFFFFFFFu;
+        } else if (unicast->OnLinkPrefixLength > 0) {
+          mask = 0xFFFFFFFFu << (32 - unicast->OnLinkPrefixLength);
+        }
+        const uint32_t broadcast = ip | ~mask;
+        if (broadcast == ip) continue;
+        destination.sin_addr.s_addr = htonl(broadcast);
+        sendto(g_netUdp, (const char*)&packet, sizeof(packet), 0, (const sockaddr*)&destination,
+               sizeof(destination));
+      }
+    }
+    break;
+  }
+
+  g_lastBeacon = now;
+}
+
+void SendStart() {
+  if (g_netGame == INVALID_SOCKET) return;
+  NetPacket packet{};
+  packet.magic = kNetMagic;
+  packet.type = kNetStart;
+  packet.id = g_instanceId;
+  packet.hostId = g_instanceId;
+  packet.guestId = g_netPeerId;
+  packet.gameId = g_gameId;
+  packet.position = g_position;
+  packet.lastFrom = -1;
+  packet.lastTo = -1;
+  SendPacket(g_netGame, packet);
+}
+
+void SendState() {
+  if (g_netGame == INVALID_SOCKET || g_netRole != NetRole::Host) return;
+  NetPacket packet{};
+  packet.magic = kNetMagic;
+  packet.type = kNetState;
+  packet.id = g_instanceId;
+  packet.hostId = g_instanceId;
+  packet.guestId = g_netPeerId;
+  packet.gameId = g_gameId;
+  packet.position = g_position;
+  packet.lastFrom = (int8_t)g_lastFrom;
+  packet.lastTo = (int8_t)g_lastTo;
+  packet.result = g_result;
+  packet.halfmove = g_halfmove;
+  SendPacket(g_netGame, packet);
+}
+
+void SendMove(const Move& move) {
+  if (g_netGame == INVALID_SOCKET || g_netRole != NetRole::Guest) return;
+  NetPacket packet{};
+  packet.magic = kNetMagic;
+  packet.type = kNetMove;
+  packet.id = g_instanceId;
+  packet.hostId = g_netPeerId;
+  packet.guestId = g_instanceId;
+  packet.gameId = g_gameId;
+  packet.moveFrom = move.from;
+  packet.moveTo = move.to;
+  packet.movePromo = move.promo;
+  SendPacket(g_netGame, packet);
+}
+
+bool IsMyTurn() {
+  return g_inGame && !g_result && !g_disconnected && g_position.blackToMove == !g_myWhite;
+}
+
+void ShowIfMyTurn() {
+  if (!IsMyTurn()) return;
+  if (g_window && !IsWindowVisible(g_window)) ShowChessWindow();
+}
+
+uint8_t HostGameResult() {
+  if (InsufficientMaterial(g_position)) return 3;
+  if (g_halfmove >= 100) return 3;
+  if (g_legal.empty()) {
+    if (g_inCheck) return g_position.blackToMove ? 1 : 2;
+    return 3;
+  }
+  return 0;
+}
+
+void FinishGame(uint8_t result) {
+  if (g_result) return;
+  g_result = result;
+  g_resultAbandon = false;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  if (g_netRole == NetRole::Host) SendState();
+  ShowChessWindow();
+  UpdateTrayTip();
+  if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+}
+
+void FinishGameAbandon() {
+  if (g_result) return;
+  g_result = g_myWhite ? 1 : 2;
+  g_resultAbandon = true;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  ShowChessWindow();
+  UpdateTrayTip();
+  if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+}
+
+void OnGameDisconnect() {
+  CloseGameSocket();
+  if (!g_inGame || g_result) return;
+  if (!g_disconnected) {
+    g_disconnected = true;
+    g_disconnectedAt = GetTickCount64();
+    UpdateTrayTip();
+    if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+  }
+}
+
+void ApplyGuestState(const NetPacket& packet) {
+  if (g_netRole != NetRole::Guest) return;
+  g_position = packet.position;
+  g_lastFrom = packet.lastFrom;
+  g_lastTo = packet.lastTo;
+  g_result = packet.result;
+  g_halfmove = packet.halfmove;
+  g_resultAbandon = false;
+  g_disconnected = false;
+  g_netPeerSeen = GetTickCount64();
+  g_selected = -1;
+  g_selectedMoves.clear();
+  RefreshPosition();
+  ShowIfMyTurn();
+  if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+}
+
+void StartGuestGame(const NetPacket& packet) {
+  g_netRole = NetRole::Guest;
+  g_myWhite = false;
+  g_gameId = packet.gameId;
+  g_netPeerId = packet.id;
+  g_netPeerSeen = GetTickCount64();
+  g_position = packet.position;
+  g_lastFrom = packet.lastFrom;
+  g_lastTo = packet.lastTo;
+  g_result = packet.result;
+  g_halfmove = packet.halfmove;
+  g_resultAbandon = false;
+  g_disconnected = false;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  g_inGame = true;
+  g_poolFree = false;
+  g_observeList = false;
+  g_watching = false;
+  g_watchGameId = 0;
+  g_watchResult = 0;
+  g_screen = Screen::Game;
+  if (g_window) KillTimer(g_window, kSearchTimer);
   StopLobbyDemo();
+  RefreshPosition();
+  ShowIfMyTurn();
+  UpdateTrayTip();
+  if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+}
+
+void HostApplyMove(const Move& move) {
+  if (!g_inGame || g_netRole != NetRole::Host) return;
+  const bool pawnMove = TypeOf(g_position.board[move.from]) == kPawn;
+  const bool capture = g_position.board[move.to] != 0 || move.ep;
+  ApplyMove(g_position, move);
+  g_lastFrom = move.from;
+  g_lastTo = move.to;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  g_halfmove = (pawnMove || capture) ? 0 : g_halfmove + 1;
+  RefreshPosition();
+  const uint8_t result = HostGameResult();
+  if (result) {
+    FinishGame(result);
+  } else {
+    SendState();
+    ShowIfMyTurn();
+  }
+}
+
+void HandleGamePacket(const NetPacket& packet) {
+  if (packet.type == kNetStart) {
+    if (g_netRole != NetRole::None || !g_inPool || !g_poolFree) {
+      OnGameDisconnect();
+      return;
+    }
+    if (packet.guestId && packet.guestId != g_instanceId) {
+      OnGameDisconnect();
+      return;
+    }
+    StartGuestGame(packet);
+    return;
+  }
+  if (packet.type == kNetState && g_netRole == NetRole::Guest) {
+    ApplyGuestState(packet);
+    return;
+  }
+  if (packet.type == kNetMove && g_netRole == NetRole::Host) {
+    const std::vector<Move> moves = LegalMoves(g_position);
+    for (const Move& move : moves) {
+      if (move.from != packet.moveFrom || move.to != packet.moveTo) continue;
+      if (packet.movePromo && move.promo != packet.movePromo) continue;
+      HostApplyMove(move);
+      return;
+    }
+    SendState();
+  }
+}
+
+void PollUdp() {
+  if (g_netUdp == INVALID_SOCKET) return;
+  for (;;) {
+    NetPacket packet{};
+    sockaddr_in from{};
+    int fromLength = sizeof(from);
+    const int received = recvfrom(g_netUdp, (char*)&packet, sizeof(packet), 0, (sockaddr*)&from,
+                                  &fromLength);
+    if (received == SOCKET_ERROR) break;
+    if (received < (int)sizeof(NetPacket) || packet.magic != kNetMagic) continue;
+    if (packet.id == 0 || packet.id == g_instanceId) continue;
+    const uint64_t now = GetTickCount64();
+    PeerInfo peer;
+    peer.id = packet.id;
+    peer.address = from;
+    peer.tcpPort = packet.tcpPort;
+    peer.free = packet.free != 0;
+    peer.freeMs = packet.freeMs;
+    peer.gameId = packet.gameId;
+    peer.hostId = packet.hostId;
+    peer.guestId = packet.guestId;
+    peer.gameHostSent = packet.gameId ? packet.id : 0;
+    peer.position = packet.position;
+    peer.lastFrom = packet.lastFrom;
+    peer.lastTo = packet.lastTo;
+    peer.result = packet.result;
+    peer.seen = now;
+    g_peers[peer.id] = peer;
+
+    if (g_watching && packet.gameId == g_watchGameId) {
+      g_watchPosition = packet.position;
+      g_watchLastFrom = packet.lastFrom;
+      g_watchLastTo = packet.lastTo;
+      g_watchResult = packet.result;
+      if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+    }
+  }
+}
+
+void PollListener() {
+  if (g_netListen == INVALID_SOCKET || !g_inPool || !g_poolFree) return;
+  if (g_netRole != NetRole::None || g_netGame != INVALID_SOCKET ||
+      g_netConnecting != INVALID_SOCKET) {
+    return;
+  }
+  sockaddr_in from{};
+  int fromLength = sizeof(from);
+  SOCKET accepted = accept(g_netListen, (sockaddr*)&from, &fromLength);
+  if (accepted == INVALID_SOCKET) return;
+  if (!g_inPool || !g_poolFree || g_netRole != NetRole::None || g_netGame != INVALID_SOCKET) {
+    closesocket(accepted);
+    return;
+  }
+  u_long nonblocking = 1;
+  ioctlsocket(accepted, FIONBIO, &nonblocking);
+  g_netGame = accepted;
+  g_netBuffer.clear();
+  g_netPeerId = 0;
+  g_netPeerSeen = GetTickCount64();
+}
+
+void StartHostGame() {
+  g_netPeerId = g_netConnectingId;
+  g_netConnectingId = 0;
+  g_netRole = NetRole::Host;
+  g_myWhite = true;
+  g_gameId = (uint32_t)(GetTickCount64() ^ ((uint64_t)g_instanceId * 2654435761u));
+  if (!g_gameId) g_gameId = 1;
+  g_result = 0;
+  g_resultAbandon = false;
+  g_halfmove = 0;
+  g_disconnected = false;
+  g_disconnectedAt = 0;
+  g_position = InitialPosition();
+  g_lastFrom = -1;
+  g_lastTo = -1;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  g_inGame = true;
+  g_poolFree = false;
+  g_observeList = false;
+  g_watching = false;
+  g_watchGameId = 0;
+  g_watchResult = 0;
+  g_screen = Screen::Game;
+  if (g_window) KillTimer(g_window, kSearchTimer);
+  StopLobbyDemo();
+  SendStart();
+  RefreshPosition();
+  ShowChessWindow();
+}
+
+void PollConnecting() {
+  if (g_netConnecting == INVALID_SOCKET) return;
+  fd_set writable;
+  fd_set errors;
+  FD_ZERO(&writable);
+  FD_ZERO(&errors);
+  FD_SET(g_netConnecting, &writable);
+  FD_SET(g_netConnecting, &errors);
+  timeval timeout{0, 0};
+  const int selected = select(0, nullptr, &writable, &errors, &timeout);
+  if (selected <= 0) {
+    if (GetTickCount64() - g_netConnectingSince > kConnectTimeoutMs) {
+      closesocket(g_netConnecting);
+      g_badPeers[g_netConnectingId] = GetTickCount64() + 5000;
+      g_netConnecting = INVALID_SOCKET;
+      g_netConnectingId = 0;
+    }
+    return;
+  }
+  if (FD_ISSET(g_netConnecting, &errors)) {
+    closesocket(g_netConnecting);
+    g_badPeers[g_netConnectingId] = GetTickCount64() + 5000;
+    g_netConnecting = INVALID_SOCKET;
+    g_netConnectingId = 0;
+    return;
+  }
+  if (FD_ISSET(g_netConnecting, &writable)) {
+    int error = 0;
+    int length = sizeof(error);
+    getsockopt(g_netConnecting, SOL_SOCKET, SO_ERROR, (char*)&error, &length);
+    if (error) {
+      closesocket(g_netConnecting);
+      g_badPeers[g_netConnectingId] = GetTickCount64() + 5000;
+      g_netConnecting = INVALID_SOCKET;
+      g_netConnectingId = 0;
+      return;
+    }
+    g_netGame = g_netConnecting;
+    g_netConnecting = INVALID_SOCKET;
+    g_netBuffer.clear();
+    u_long nonblocking = 1;
+    ioctlsocket(g_netGame, FIONBIO, &nonblocking);
+    StartHostGame();
+  }
+}
+
+void PollGame() {
+  if (g_netGame == INVALID_SOCKET) return;
+  for (;;) {
+    uint8_t buffer[512];
+    const int received = recv(g_netGame, (char*)buffer, sizeof(buffer), 0);
+    if (received > 0) {
+      g_netBuffer.insert(g_netBuffer.end(), buffer, buffer + received);
+      continue;
+    }
+    if (received == 0) {
+      OnGameDisconnect();
+      return;
+    }
+    const int error = WSAGetLastError();
+    if (error == WSAEWOULDBLOCK) break;
+    OnGameDisconnect();
+    return;
+  }
+  while (g_netBuffer.size() >= sizeof(NetPacket)) {
+    NetPacket packet{};
+    std::memcpy(&packet, g_netBuffer.data(), sizeof(packet));
+    g_netBuffer.erase(g_netBuffer.begin(), g_netBuffer.begin() + sizeof(packet));
+    if (packet.magic != kNetMagic) {
+      OnGameDisconnect();
+      return;
+    }
+    HandleGamePacket(packet);
+    if (g_netGame == INVALID_SOCKET) return;
+  }
+}
+
+void StartHostConnection(const PeerInfo& peer) {
+  SOCKET socket = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+  if (socket == INVALID_SOCKET) return;
+  u_long nonblocking = 1;
+  ioctlsocket(socket, FIONBIO, &nonblocking);
+  sockaddr_in address = peer.address;
+  address.sin_port = htons(peer.tcpPort);
+  const int result = connect(socket, (const sockaddr*)&address, sizeof(address));
+  if (result == SOCKET_ERROR) {
+    const int error = WSAGetLastError();
+    if (error != WSAEWOULDBLOCK) {
+      closesocket(socket);
+      g_badPeers[peer.id] = GetTickCount64() + 5000;
+      return;
+    }
+  }
+  g_netConnecting = socket;
+  g_netConnectingId = peer.id;
+  g_netConnectingSince = GetTickCount64();
+}
+
+void PollPairing() {
+  if (g_netRole != NetRole::None || g_netConnecting != INVALID_SOCKET ||
+      g_netGame != INVALID_SOCKET) {
+    return;
+  }
+  const uint64_t now = GetTickCount64();
+  const uint64_t myWait = now - g_poolSince;
+  const PeerInfo* next = nullptr;
+  uint64_t nextWait = 0;
+  for (const auto& entry : g_peers) {
+    const PeerInfo& peer = entry.second;
+    if (!peer.free || peer.seen + kPeerTimeoutMs < now) continue;
+    const auto bad = g_badPeers.find(peer.id);
+    if (bad != g_badPeers.end() && now < bad->second) continue;
+    if (peer.freeMs > myWait || (peer.freeMs == myWait && peer.id < g_instanceId)) return;
+    if (!next || peer.freeMs > nextWait || (peer.freeMs == nextWait && peer.id < next->id)) {
+      next = &peer;
+      nextWait = peer.freeMs;
+    }
+  }
+  if (next) StartHostConnection(*next);
+}
+
+void PollNetwork() {
+  if (!g_netReady) return;
+  const uint64_t now = GetTickCount64();
+  PollUdp();
+  PollListener();
+  PollConnecting();
+  PollGame();
+
+  for (auto it = g_peers.begin(); it != g_peers.end();) {
+    if (it->second.seen + kPeerTimeoutMs < now) {
+      it = g_peers.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto it = g_badPeers.begin(); it != g_badPeers.end();) {
+    if (it->second < now) {
+      it = g_badPeers.erase(it);
+    } else {
+      ++it;
+    }
+  }
+
+  if (g_inGame && g_disconnected && !g_result && now - g_disconnectedAt >= kAbandonTimeoutMs) {
+    FinishGameAbandon();
+  }
+  const int peerCount = (int)g_peers.size();
+  if (peerCount != g_lastPeerCount) {
+    g_lastPeerCount = peerCount;
+    UpdateTrayTip();
+  }
+  if (g_inPool && g_poolFree && g_netRole == NetRole::None) PollPairing();
+  if (g_inPool && now - g_lastBeacon >= 1000) SendBeacon();
+  if (g_screen == Screen::Searching && (g_observeList || g_watching)) {
+    if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+  }
+}
+
+void ReturnToPool() {
+  CloseGameSocket();
+  g_netRole = NetRole::None;
+  g_inGame = false;
+  g_gameId = 0;
+  g_netPeerId = 0;
+  g_result = 0;
+  g_resultAbandon = false;
+  g_disconnected = false;
+  g_disconnectedAt = 0;
+  g_halfmove = 0;
+  g_screen = Screen::Searching;
+  g_inPool = true;
+  g_poolFree = true;
+  g_poolSince = GetTickCount64();
+  g_watchSearch = false;
+  g_observeList = false;
+  g_watching = false;
+  g_watchGameId = 0;
+  g_watchResult = 0;
+  g_selected = -1;
+  g_selectedMoves.clear();
+  g_lastFrom = -1;
+  g_lastTo = -1;
+  g_inCheck = false;
+  g_checkSquare = -1;
+  g_searchDots = 0;
+  if (g_window) SetTimer(g_window, kSearchTimer, kSearchMs, nullptr);
+  StartLobbyDemo();
+  g_lastBeacon = 0;
+  SendBeacon();
+  UpdateTrayTip();
+  if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+}
+
+void LeavePool() {
+  CloseGameSocket();
+  if (g_window) KillTimer(g_window, kSearchTimer);
+  g_netRole = NetRole::None;
+  g_inGame = false;
+  g_gameId = 0;
+  g_netPeerId = 0;
+  g_result = 0;
+  g_resultAbandon = false;
+  g_disconnected = false;
+  g_inPool = false;
+  g_poolFree = false;
+  g_observeList = false;
+  g_watching = false;
+  g_watchGameId = 0;
+  g_watchResult = 0;
+  if (g_netConnecting != INVALID_SOCKET) {
+    closesocket(g_netConnecting);
+    g_netConnecting = INVALID_SOCKET;
+    g_netConnectingId = 0;
+  }
+}
+
+void NetShutdown() {
+  CloseGameSocket();
+  if (g_netConnecting != INVALID_SOCKET) closesocket(g_netConnecting);
+  if (g_netListen != INVALID_SOCKET) closesocket(g_netListen);
+  if (g_netUdp != INVALID_SOCKET) closesocket(g_netUdp);
+  g_netConnecting = INVALID_SOCKET;
+  g_netListen = INVALID_SOCKET;
+  g_netUdp = INVALID_SOCKET;
+  if (g_netReady) WSACleanup();
+  g_netReady = false;
+}
+
+void StartSearch(bool watch) {
+  NetInit();
   if (g_screen == Screen::Game) return;
+  if (!g_inPool) {
+    g_inPool = true;
+    g_poolFree = true;
+    g_poolSince = GetTickCount64();
+    g_lastBeacon = 0;
+  }
   if (g_screen == Screen::Searching) {
-    if (g_watchSearch == watch) return;
     g_watchSearch = watch;
+    g_observeList = watch;
+    g_watching = false;
+    g_searchDots = 0;
+    if (g_window) SetTimer(g_window, kSearchTimer, kSearchMs, nullptr);
     UpdateTrayTip();
     if (g_window) InvalidateRect(g_window, nullptr, FALSE);
     return;
   }
   g_watchSearch = watch;
+  g_observeList = watch;
+  g_watching = false;
   g_screen = Screen::Searching;
   g_blink = false;
   g_selected = -1;
@@ -1105,12 +2052,16 @@ void StartSearch(bool watch) {
   g_lastTo = -1;
   g_inCheck = false;
   g_checkSquare = -1;
-  if (g_window) SetTimer(g_window, kBlinkTimer, kBlinkMs, nullptr);
+  g_searchDots = 0;
+  if (g_window) SetTimer(g_window, kSearchTimer, kSearchMs, nullptr);
+  StartLobbyDemo();
+  SendBeacon();
   UpdateTrayTip();
   if (g_window) InvalidateRect(g_window, nullptr, FALSE);
 }
 
 void GoToLobby() {
+  LeavePool();
   if (g_window) KillTimer(g_window, kBlinkTimer);
   g_blink = false;
   g_watchSearch = false;
@@ -1120,6 +2071,17 @@ void GoToLobby() {
 }
 
 void PlayMove(const Move& move) {
+  if (g_inGame && g_netRole == NetRole::Guest) {
+    SendMove(move);
+    g_selected = -1;
+    g_selectedMoves.clear();
+    if (g_window) InvalidateRect(g_window, nullptr, FALSE);
+    return;
+  }
+  if (g_inGame && g_netRole == NetRole::Host) {
+    HostApplyMove(move);
+    return;
+  }
   ApplyMove(g_position, move);
   g_lastFrom = move.from;
   g_lastTo = move.to;
@@ -1129,6 +2091,7 @@ void PlayMove(const Move& move) {
 }
 
 void BoardClick(int row, int column) {
+  if (g_inGame && !IsMyTurn()) return;
   if (g_state != GameState::Playing) return;
   const int square = Square(row, column);
   const int piece = g_position.board[square];
@@ -1407,9 +2370,31 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
       const int y = GET_Y_LPARAM(lparam);
       g_menuPressed = MenuIndexAt(x, y);
       if (g_menuPressed >= 0) return 0;
+      if (g_screen == Screen::Game && g_result) {
+        ReturnToPool();
+        return 0;
+      }
       if (g_screen == Screen::Game && x >= kBorder && y >= kBorder && x < kBorder + kBoard &&
           y < kBorder + kBoard) {
-        BoardClick((y - kBorder) / kCell, (x - kBorder) / kCell);
+        int row = (y - kBorder) / kCell;
+        int column = (x - kBorder) / kCell;
+        if (!g_myWhite) {
+          row = 7 - row;
+          column = 7 - column;
+        }
+        BoardClick(row, column);
+        return 0;
+      }
+      if (g_screen == Screen::Searching && g_watching && g_watchResult) {
+        g_watching = false;
+        g_observeList = true;
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+      }
+      if (g_screen == Screen::Searching && g_observeList) {
+        uint32_t gameId = 0;
+        if (ObserveRowAt(x, y, gameId) >= 0) WatchGame(gameId);
+        return 0;
       }
       return 0;
     }
@@ -1463,8 +2448,17 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
         InvalidateRect(window, nullptr, FALSE);
         return 0;
       }
-      if (wparam == kLobbyTimer && g_screen == Screen::Lobby) {
+      if (wparam == kLobbyTimer && (g_screen == Screen::Lobby || g_screen == Screen::Searching)) {
         TickLobbyDemo();
+        InvalidateRect(window, nullptr, FALSE);
+        return 0;
+      }
+      if (wparam == kNetTimer) {
+        PollNetwork();
+        return 0;
+      }
+      if (wparam == kSearchTimer && g_screen == Screen::Searching) {
+        g_searchDots = (g_searchDots + 1) & 3;
         InvalidateRect(window, nullptr, FALSE);
         return 0;
       }
@@ -1523,6 +2517,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
     case WM_DESTROY:
       KillTimer(window, kBlinkTimer);
       KillTimer(window, kLobbyTimer);
+      KillTimer(window, kNetTimer);
+      KillTimer(window, kSearchTimer);
       SaveOptions();
       RemoveTrayIcon();
       UnregisterHotKey(window, kHotkeyToggle);
@@ -1537,17 +2533,23 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 
 }  // namespace
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
   g_instance = instance;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-  HANDLE single = CreateMutexW(nullptr, FALSE, kInstanceMutex);
-  if (single && GetLastError() == ERROR_ALREADY_EXISTS) {
-    if (HWND running = FindWindowW(kWindowClass, nullptr)) {
-      PostMessageW(running, kCommandShow, 0, 0);
+  g_multiInstance = commandLine && wcsstr(commandLine, L"--multi") != nullptr;
+  g_tcpPort = g_multiInstance ? (uint16_t)(kGamePort + 1 + (GetCurrentProcessId() % 100))
+                              : kGamePort;
+
+  if (!g_multiInstance) {
+    HANDLE single = CreateMutexW(nullptr, FALSE, kInstanceMutex);
+    if (single && GetLastError() == ERROR_ALREADY_EXISTS) {
+      if (HWND running = FindWindowW(kWindowClass, nullptr)) {
+        PostMessageW(running, kCommandShow, 0, 0);
+      }
+      return 0;
     }
-    return 0;
   }
 
   wchar_t settings[MAX_PATH] = {};
@@ -1561,7 +2563,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   if (!LoadArt()) {
     MessageBoxW(nullptr,
                 L"No pude leer el arte incrustado. Revisá que los 12 PNG de assets\\pieces "
-                L"midan 16×16 y los 4 de assets\\menu midan 24×24, todos con fondo transparente.",
+                L"midan 16×16 y los 4 de assets\\menu midan 16×16, todos con fondo transparente.",
                 CHESS_PRODUCT_WIDE, MB_ICONERROR);
     return 1;
   }
@@ -1609,6 +2611,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   Present(g_window);
   RegisterHotKey(g_window, kHotkeyToggle, MOD_CONTROL | MOD_ALT, 'C');
   AddTrayIcon();
+  SetTimer(g_window, kNetTimer, kNetMs, nullptr);
   RefreshPosition();
   StartLobbyDemo();
 
@@ -1618,6 +2621,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DispatchMessageW(&message);
   }
 
+  NetShutdown();
   if (g_iconSmall) DestroyIcon(g_iconSmall);
   if (g_iconBig) DestroyIcon(g_iconBig);
   if (g_wic) g_wic->Release();

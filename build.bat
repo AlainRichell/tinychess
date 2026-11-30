@@ -34,7 +34,7 @@ cl /nologo /O2 /MT /EHsc /W4 /std:c++17 ^
    "%ROOT%tinychess.cpp" /Fe:"%ROOT%tinychess.exe" /Fo:"%ROOT%obj\\" ^
    /link /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF /INCREMENTAL:NO ^
    "%ROOT%obj\tinychess.res" ^
-   user32.lib gdi32.lib shell32.lib shlwapi.lib advapi32.lib windowscodecs.lib ole32.lib
+   user32.lib gdi32.lib shell32.lib shlwapi.lib advapi32.lib windowscodecs.lib ole32.lib ws2_32.lib iphlpapi.lib
 if errorlevel 1 (
   echo Fallo la compilacion.
   exit /b 1
