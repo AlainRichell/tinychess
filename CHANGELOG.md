@@ -1,5 +1,43 @@
 # Novedades
 
+## 0.3.4 - 2026-11-30
+
+- **Desconexión detectada de verdad.** El socket de partida activa el keepalive TCP (10 s sin
+  tráfico, sondas cada 3 s). Si el rival pierde la red o se cuelga, el socket termina en error, se
+  marca la desconexión y a los 60 s de gracia aparece «rival se fue». Antes, si el FIN/RST no llegaba
+  (red caída, PC dormida, cambio de subred), el lado que solo esperaba se quedaba para siempre
+  esperando una jugada.
+
+## 0.3.3 - 2026-11-30
+
+- **Los `_` del campo activo.** Mientras el cursor está en un campo, ese campo completa sus tres
+  lugares con `_` (por ejemplo `8__` o `30_`), para ver cuánto falta escribir o borrar. Al pasar a
+  otro campo con Tab o las flechas, el campo que queda atrás oculta sus `_` si ya tiene números; los
+  vacíos siguen mostrando `___`.
+
+## 0.3.2 - 2026-11-30
+
+- **Cursor en la IP.** Una barrita parpadeante marca el campo activo: se mueve con Tab y con las
+  flechas, se dibuja al final de los dígitos escritos o al principio del `___` cuando el campo está
+  vacío. Así se ve dónde va el próximo número.
+
+## 0.3.1 - 2026-11-30
+
+- **Campos de la IP.** La máscara ahora son cuatro campos independientes: se escribe en el campo
+  activo, Tab (o Shift+Tab) pasa al siguiente/anterior y las flechas izquierda/derecha/arriba/abajo
+  también. En cuanto un campo tiene un número deja de mostrar `_`; solo quedan `___` en los campos
+  vacíos. El punto automático y el guardado de `PeerIP` siguen igual.
+
+## 0.3.0 - 2026-11-30
+
+- **Conexión directa por IP.** En el cartel de búsqueda hay una máscara `___.___.___.___`: se escribe
+  la IP del otro y los puntos caen solos cada tres números. Enter pasa el cartel a «conectando…» con
+  la misma animación de puntos y espera a que el otro también le dé a conectar; el que empezó primero
+  arbitra y juega blancas. La última IP queda en `tinychess.ini` (`PeerIP`). Sirve para redes con
+  subredes distintas, donde el broadcast no llega; necesita que el router las rutee y el firewall
+  deje pasar UDP 45871 y TCP 45872.
+- La 0.2.2 y anteriores no conocen esta modalidad; hay que usar la 0.3.0 en las dos PCs.
+
 ## 0.2.2 - 2026-11-30
 
 - **Cartel de búsqueda.** Mientras espera pareja, el tablero muestra un cartel como el del resultado

@@ -4,7 +4,7 @@ Un tablero que flota. La misma ventana de Tiny Browser y Tiny Shell —sin marco
 se esconde con Ctrl+Alt+C, puede quedar siempre encima y vive en la bandeja— pero dentro hay un
 ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incrustan al compilar.
 
-## Qué hace hoy (0.2.0)
+## Qué hace hoy (0.3.0)
 
 - **Ventana de 172×132.** El tablero de siempre (132×132: 2 px de marco + 8×8 celdas de 16 px) más un
   menú lateral de 40 px, del mismo color del marco. No se redimensiona.
@@ -13,9 +13,19 @@ ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incru
   botones de 24×24 y sus iconos. Mientras está en el inicio, una exhibición juega sola y rebobina al
   terminar.
 - **Partida en la red local.** Clic en la espada o Enter: entra en la bolsa y busca pareja; mientras
-  espera, un cartel «buscando» con puntos. Cada instancia se anuncia por UDP; la que lleva más tiempo
-  esperando inicia la conexión TCP, arbitra y juega blancas. La otra juega negras con el tablero
-  girado. La ventana se muestra sola si estaba oculta y llega el turno. Esc vuelve al inicio.
+  espera, un cartel «buscando» con puntos y la máscara de una IP. Cada instancia se anuncia por UDP;
+  la que lleva más tiempo esperando inicia la conexión TCP, arbitra y juega blancas. La otra juega
+  negras con el tablero girado. La ventana se muestra sola si estaba oculta y llega el turno. Esc
+  vuelve al inicio.
+- **Conexión directa.** Si las PCs están en subredes distintas, escribí la IP del otro en la máscara
+  del cartel (los puntos caen solos cada tres números) y dale Enter: el cartel pasa a «conectando…»
+  y espera a que el otro haga lo mismo con tu IP. El que empezó primero juega blancas. La última IP
+  se guarda en `tinychess.ini` (`PeerIP`). Con Tab o las flechas pasás de un campo al otro; el campo
+  donde está el cursor completa sus tres lugares con `_` mientras escribís o borrás, y al salir de
+  él los `_` se ocultan si ya tiene números. Una barrita parpadeante marca dónde va el próximo
+  número.
+- **Desconexión.** El socket de partida usa keepalive TCP (10 s inactivo, 3 s entre sondas); si el
+  rival pierde la red, el otro lado se entera, cierra la partida y a los 60 s muestra «rival se fue».
 - **Observar.** El ojo abre la lista de partidas en curso (id contra id); al elegir una se ve desde
   blancas. El que observa sigue libre y, si aparece un rival, deja de mirar y juega.
 - **Resultado.** Jaque mate, ahogado, material insuficiente y 50 jugadas terminan la partida. El
@@ -96,6 +106,11 @@ depende del borde del tablero, así que se puede ocultar más adelante sin dejar
   libre: cuando aparece otro libre, el emparejamiento lo saca de la lista.
 - **Abandono:** si la conexión se corta, se espera un minuto; después gana el que quedó y el resultado
   queda hasta tocar algo.
+- **Conexión directa:** en el cartel de búsqueda se escribe la IP del otro en una máscara con los
+  puntos automáticos; Enter cambia el cartel a «conectando…» (misma animación de puntos). El que
+  empezó primero conecta y juega blancas; el otro espera y juega negras. La última IP queda en
+  `PeerIP`. Es la salida cuando las PCs están en subredes distintas y el broadcast no cruza; el
+  router tiene que rutear entre ellas y el firewall dejar pasar UDP 45871 y TCP 45872.
 
 En la misma PC, `tinychess.exe --multi` abre una segunda instancia sin el bloqueo de instancia única
 y con puerto TCP propio; sirve para probar el emparejamiento sin otra máquina.
