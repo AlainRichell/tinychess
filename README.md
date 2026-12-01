@@ -26,6 +26,8 @@ ajedrez dibujado píxel a píxel, con las piezas en PNG que se editan y se incru
   número.
 - **Desconexión.** El socket de partida usa keepalive TCP (10 s inactivo, 3 s entre sondas); si el
   rival pierde la red, el otro lado se entera, cierra la partida y a los 60 s muestra «rival se fue».
+- **Solo tablero.** Mientras hay una partida, la ventana se achica a 132×132 (el tablero con su
+  marco) y el menú lateral desaparece; al volver a buscar o al lobby vuelve a 172×132 con el menú.
 - **Observar.** El ojo abre la lista de partidas en curso (id contra id); al elegir una se ve desde
   blancas. El que observa sigue libre y, si aparece un rival, deja de mirar y juega.
 - **Resultado.** Jaque mate, ahogado, material insuficiente y 50 jugadas terminan la partida. El

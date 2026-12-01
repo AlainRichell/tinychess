@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.3.5 - 2026-12-01
+
+- **Solo tablero en partida.** Al empezar una partida LAN la ventana se achica a 132×132: el
+  tablero con su marco, sin el menú lateral. Al volver a buscar o al lobby, el menú reaparece y la
+  ventana vuelve a 172×132. El resultado también se muestra en el tablero, sin menú; un clic vuelve
+  a buscar.
+
 ## 0.3.4 - 2026-11-30
 
 - **Desconexión detectada de verdad.** El socket de partida activa el keepalive TCP (10 s sin

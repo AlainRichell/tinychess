@@ -125,6 +125,7 @@ constexpr uint32_t kColourMenuInactive = 0xFFAEAA97;
 constexpr uint32_t kColourMenuHover = 0xFF4F3826;
 
 uint32_t g_frame[kWindowWidth * kWindowHeight];
+int g_windowWidth = kWindowWidth;
 
 uint32_t Blend(uint32_t dst, uint32_t src, int alpha) {
   const int weight = std::clamp(alpha, 0, 255);
@@ -1031,6 +1032,7 @@ void DrawMenuArt(int index, int x, int y) {
 }
 
 void DrawSideMenu() {
+  if (g_windowWidth <= kBoardWindow) return;
   Fill(kMenuVisualX + kBorder, 0, kMenuVisualWidth - kBorder, kWindowHeight, kColourBorder);
   Fill(kMenuVisualX + kBorder, kBorder, kMenuVisualWidth - 2 * kBorder, kBoard, kColourDark);
 
@@ -1325,7 +1327,8 @@ void PaintBoard() {
   Fill(0, 0, kBoardWindow, kBorder, frameColour);
   Fill(0, kBoardWindow - kBorder, kBoardWindow, kBorder, frameColour);
   Fill(0, 0, kBorder, kBoardWindow, frameColour);
-  Fill(kBoardWindow - kBorder, kBorder, kBorder, kBoard, kColourDark);
+  Fill(kBoardWindow - kBorder, kBorder, kBorder, kBoard,
+       g_windowWidth > kBoardWindow ? kColourDark : frameColour);
 
   const bool invert = g_screen == Screen::Searching && g_blink;
   for (int row = 0; row < 8; ++row) {
@@ -1389,9 +1392,21 @@ void Present(HWND window) {
   info.bmiHeader.biCompression = BI_RGB;
   HDC dc = GetDC(window);
   if (!dc) return;
-  StretchDIBits(dc, 0, 0, kWindowWidth, kWindowHeight, 0, 0, kWindowWidth, kWindowHeight, g_frame,
+  StretchDIBits(dc, 0, 0, g_windowWidth, kWindowHeight, 0, 0, g_windowWidth, kWindowHeight, g_frame,
                 &info, DIB_RGB_COLORS, SRCCOPY);
   ReleaseDC(window, dc);
+}
+
+void SetBoardOnly(bool boardOnly) {
+  const int width = boardOnly ? kBoardWindow : kWindowWidth;
+  if (width == g_windowWidth) return;
+  g_windowWidth = width;
+  if (!g_window) return;
+  RECT rect{};
+  GetWindowRect(g_window, &rect);
+  SetWindowPos(g_window, nullptr, rect.left, rect.top, g_windowWidth, kWindowHeight,
+               SWP_NOZORDER | SWP_NOACTIVATE);
+  InvalidateRect(g_window, nullptr, FALSE);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1840,6 +1855,7 @@ void ApplyGuestState(const NetPacket& packet) {
 
 void StartGuestGame(const NetPacket& packet) {
   EnableGameKeepalive(g_netGame);
+  SetBoardOnly(true);
   g_netRole = NetRole::Guest;
   g_myWhite = false;
   g_gameId = packet.gameId;
@@ -2005,6 +2021,7 @@ void PollListener() {
 
 void StartHostGame() {
   EnableGameKeepalive(g_netGame);
+  SetBoardOnly(true);
   g_netPeerId = g_netConnectingId;
   g_netConnectingId = 0;
   g_netRole = NetRole::Host;
@@ -2231,6 +2248,7 @@ void ReturnToPool() {
   g_disconnectedAt = 0;
   g_halfmove = 0;
   g_screen = Screen::Searching;
+  SetBoardOnly(false);
   g_inPool = true;
   g_poolFree = true;
   g_poolSince = GetTickCount64();
@@ -2354,6 +2372,7 @@ void GoToLobby() {
   g_blink = false;
   g_watchSearch = false;
   g_screen = Screen::Lobby;
+  SetBoardOnly(false);
   ResetGame();
   StartLobbyDemo();
 }
@@ -2787,7 +2806,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 
     case WM_DPICHANGED: {
       const RECT* suggested = (const RECT*)lparam;
-      SetWindowPos(window, nullptr, suggested->left, suggested->top, kWindowWidth, kWindowHeight,
+      SetWindowPos(window, nullptr, suggested->left, suggested->top, g_windowWidth, kWindowHeight,
                    SWP_NOZORDER | SWP_NOACTIVATE);
       Present(window);
       return 0;
