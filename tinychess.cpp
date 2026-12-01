@@ -2467,63 +2467,15 @@ void ToggleChessWindow() {
   }
 }
 
-HICON MakeIcon(int size) {
-  HDC dc = CreateCompatibleDC(nullptr);
-  if (!dc) return LoadIconW(nullptr, IDI_APPLICATION);
-
-  BITMAPINFO info{};
-  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  info.bmiHeader.biWidth = size;
-  info.bmiHeader.biHeight = -size;
-  info.bmiHeader.biPlanes = 1;
-  info.bmiHeader.biBitCount = 32;
-  info.bmiHeader.biCompression = BI_RGB;
-
-  void* bits = nullptr;
-  HBITMAP colour = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-  if (!colour || !bits) {
-    DeleteDC(dc);
-    return LoadIconW(nullptr, IDI_APPLICATION);
-  }
-  BYTE* pixels = (BYTE*)bits;
-  std::memset(pixels, 0, (size_t)size * size * 4);
-
-  const int scale = std::max(1, size / 16);
-  const int offset = (size - 16 * scale) / 2;
-  const uint32_t* art = g_art[0][kKnight - 1];
-  for (int row = 0; row < 16; ++row) {
-    for (int column = 0; column < 16; ++column) {
-      const uint32_t colourValue = art[row * 16 + column];
-      const int alpha = (int)(colourValue >> 24);
-      if (!alpha) continue;
-      for (int dy = 0; dy < scale; ++dy) {
-        for (int dx = 0; dx < scale; ++dx) {
-          const int x = offset + column * scale + dx;
-          const int y = offset + row * scale + dy;
-          if (x < 0 || y < 0 || x >= size || y >= size) continue;
-          BYTE* pixel = pixels + ((size_t)y * size + x) * 4;
-          pixel[0] = (BYTE)(colourValue & 0xFF);
-          pixel[1] = (BYTE)((colourValue >> 8) & 0xFF);
-          pixel[2] = (BYTE)((colourValue >> 16) & 0xFF);
-          pixel[3] = (BYTE)alpha;
-        }
-      }
-    }
-  }
-
-  std::vector<BYTE> maskBits((size_t)(((size + 15) / 16) * 2) * (size_t)size, 0);
-  HBITMAP mask = CreateBitmap(size, size, 1, 1, maskBits.data());
-  ICONINFO icon{TRUE, 0, 0, mask, colour};
-  HICON result = CreateIconIndirect(&icon);
-  DeleteObject(mask);
-  DeleteObject(colour);
-  DeleteDC(dc);
-  return result ? result : LoadIconW(nullptr, IDI_APPLICATION);
+HICON LoadAppIcon(int size) {
+  HICON icon = (HICON)LoadImageW(g_instance, MAKEINTRESOURCEW(IDR_APP_ICON), IMAGE_ICON, size, size,
+                                 LR_DEFAULTCOLOR);
+  return icon ? icon : LoadIconW(nullptr, IDI_APPLICATION);
 }
 
 void AddTrayIcon() {
   if (!g_window) return;
-  g_trayIcon = MakeIcon(32);
+  g_trayIcon = LoadAppIcon(16);
   g_tray = {};
   g_tray.cbSize = sizeof(g_tray);
   g_tray.hWnd = g_window;
@@ -2939,8 +2891,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
   SetWindowPos(g_window, nullptr, 0, 0, 0, 0,
                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 
-  g_iconSmall = MakeIcon(16);
-  g_iconBig = MakeIcon(32);
+  g_iconSmall = LoadAppIcon(16);
+  g_iconBig = LoadAppIcon(32);
   SendMessageW(g_window, WM_SETICON, ICON_SMALL, (LPARAM)g_iconSmall);
   SendMessageW(g_window, WM_SETICON, ICON_BIG, (LPARAM)g_iconBig);
 

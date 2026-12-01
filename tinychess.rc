@@ -18,3 +18,5 @@ IDR_MENU_SWORDS RCDATA "assets/menu/swords.png"
 IDR_MENU_EYE RCDATA "assets/menu/eye.png"
 IDR_MENU_SETTINGS RCDATA "assets/menu/settings.png"
 IDR_MENU_POWER RCDATA "assets/menu/power.png"
+
+IDR_APP_ICON ICON "assets/icon.ico"

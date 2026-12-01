@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.3.6 - 2026-12-01
+
+- **Icono propio.** El `.exe`, la ventana y la bandeja usan `assets/icon.ico` (torre pixel art, con
+  tamaños de 16 a 256) en lugar del caballo que se generaba en runtime. La bandeja toma el tamaño
+  16 y la ventana el 16/32 del mismo `.ico`.
+
 ## 0.3.5 - 2026-12-01
 
 - **Solo tablero en partida.** Al empezar una partida LAN la ventana se achica a 132×132: el

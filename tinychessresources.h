@@ -20,3 +20,5 @@
 #define IDR_MENU_EYE 202
 #define IDR_MENU_SETTINGS 203
 #define IDR_MENU_POWER 204
+
+#define IDR_APP_ICON 301
