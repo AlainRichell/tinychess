@@ -2435,8 +2435,7 @@ void BoardClick(int row, int column) {
 void ApplyPinned() {
   if (!g_window) return;
   const LONG_PTR style = GetWindowLongPtrW(g_window, GWL_EXSTYLE);
-  const LONG_PTR wanted = (style & ~(WS_EX_APPWINDOW | WS_EX_TOOLWINDOW)) |
-                          (g_pinned ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW);
+  const LONG_PTR wanted = (style & ~(WS_EX_APPWINDOW | WS_EX_TOOLWINDOW)) | WS_EX_TOOLWINDOW;
   if (wanted != style) {
     const bool visible = IsWindowVisible(g_window) != FALSE;
     SetWindowLongPtrW(g_window, GWL_EXSTYLE, wanted);
@@ -2883,7 +2882,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
     y = work.bottom - kWindowHeight - kMargin;
   }
 
-  const LONG exStyle = g_pinned ? WS_EX_TOOLWINDOW : WS_EX_APPWINDOW;
+  const LONG exStyle = WS_EX_TOOLWINDOW;
   g_window = CreateWindowExW(exStyle, kWindowClass, kTitle, WS_POPUP, x, y, kWindowWidth,
                              kWindowHeight, nullptr, nullptr, instance, nullptr);
   if (!g_window) return 1;

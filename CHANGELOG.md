@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.3.8 - 2026-12-01
+
+- **Sin botón en la barra de tareas.** La ventana usa siempre `WS_EX_TOOLWINDOW`: no aparece en la
+  barra de tareas ni en Alt+Tab, aunque «Siempre encima» esté apagado. Ese interruptor ahora solo
+  controla el topmost; el único acceso es el icono de la bandeja.
+
+## 0.3.7 - 2026-12-01
+
+- **Tildes y signos correctos.** El `.cpp` es UTF-8; MSVC lo leía como Windows-1252 y los literales
+  acentuados salían como «posiciÃ³n», «â€”», etc. `build.bat` ahora compila con `/utf-8`: se corrigen
+  el menú de la bandeja, el de opciones, los tooltips y los mensajes de error de toda la app.
+
 ## 0.3.6 - 2026-12-01
 
 - **Icono propio.** El `.exe`, la ventana y la bandeja usan `assets/icon.ico` (torre pixel art, con

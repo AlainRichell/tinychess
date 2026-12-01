@@ -30,7 +30,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-cl /nologo /O2 /MT /EHsc /W4 /std:c++17 ^
+cl /nologo /utf-8 /O2 /MT /EHsc /W4 /std:c++17 ^
    "%ROOT%tinychess.cpp" /Fe:"%ROOT%tinychess.exe" /Fo:"%ROOT%obj\\" ^
    /link /SUBSYSTEM:WINDOWS /OPT:REF /OPT:ICF /INCREMENTAL:NO ^
    "%ROOT%obj\tinychess.res" ^
